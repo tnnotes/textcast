@@ -549,7 +549,7 @@ class WrongPassphrase extends Error {}
 //   "LTID1" | salt(16) | nonce(12) | ChaCha20(enc, json) | HMAC-SHA256(mac, ...)[:16]
 const Vault = (() => {
   const MAGIC = Bytes.utf8("LTID1");
-  const MIN_PASSPHRASE = 8;
+  const MIN_PASSPHRASE = 4;
   function kdf(passphrase, salt) {
     const k = Scrypt.derive(Bytes.utf8(passphrase), salt, 1 << 15, 8, 1, 64);
     return [k.slice(0, 32), k.slice(32, 64)];
@@ -681,7 +681,7 @@ const Protocol = (() => {
   const frameLenPlain = (text) => 1 + Bytes.utf8(normalize(text)).length;
 
   const CTRL = /[\x00-\x08\x0b-\x1f\x7f]/g;
-  const CALLSIGN = /^([^\s:]{1,16}): /u;
+  const CALLSIGN = /^([^\s:]{1,21}): /u;   // nick (16) or handle nick#TAG (21)
   const TOKENS = /[#@][\p{L}\p{N}\p{M}_\-]+/gu;
   const clean = (s) => s.replace(CTRL, "�");
 
@@ -698,6 +698,16 @@ const Protocol = (() => {
           : `[${this.raw.length} B ${this.msgType === MsgType.SIGNED ? "signed" : "sealed"}]`;
       return `[${this.raw.length} B undecoded]`;
     }
+  }
+
+  // Plain text from a non-TextCast device (no 0x00 mode byte), or null.
+  function rawText(frame) {
+    if (frame.length < 2) return null;
+    const t0 = Bytes.utf8Strict(frame, 0);
+    if (t0 === null) return null;
+    const t = normalize(t0);
+    if (/[\x00-\x09\x0b-\x1f\x7f-\x9f\ufffd]/u.test(t)) return null;
+    return t.trim() ? t : null;
   }
 
   function decode(frame) {
@@ -717,7 +727,7 @@ const Protocol = (() => {
   }
 
   return { P, PROTOCOL_VERSION, PRIVATE_VERSION, firmwareLimit, setHardwareLimits, airtimeMs, effectivePayload,
-           applyProfile, makeMode, parseMode, normalize, compose, encodePlain, frameLenPlain, clean, decode,
+           applyProfile, makeMode, parseMode, normalize, compose, encodePlain, frameLenPlain, clean, decode, rawText, CALLSIGN,
            get profile() { return P.profile; } };
 })();
 
@@ -1649,6 +1659,8 @@ class MessageLog {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mono = () => performance.now() / 1000;
+// soft listen-before-talk (see la66.py): guard = LISTEN_GUARD x backoff after a packet is heard
+const LISTEN_GUARD = 0.25, LISTEN_MAX_HOLD = 10.0;
 
 class Radio {
   constructor(link, baud) {
@@ -1662,6 +1674,7 @@ class Radio {
     this.lineBuf = []; this.lastData = 0;
     this.job = null; this.readyAt = 0; this.working = false;
     this.txWaiter = null; this.lineEnding = "\r\n";
+    this.heardAt = -1e9; this.queuedAt = 0;
   }
   get p() { return Protocol.profile; }
 
@@ -1715,6 +1728,16 @@ class Radio {
     });
   }
 
+  // Soft listen-before-talk: seconds to hold a frame because the channel was just busy.
+  listenHold() {
+    const now = mono();
+    if (now - this.queuedAt >= LISTEN_MAX_HOLD) return 0;
+    const guard = LISTEN_GUARD * this.p.backoffMaxS;
+    if (!this.receiving() && now - this.heardAt >= guard) return 0;
+    return guard + Math.random() * this.p.backoffMaxS;
+  }
+  receiving() { return false; }
+
   dutyWait(frameLen) {
     const dc = this.p.dutyCycle;
     if (!dc || dc <= 0) return 0;
@@ -1742,8 +1765,11 @@ class Radio {
       if (!this.txq.length) return;
       this.job = this.txq.shift();
       this.readyAt = mono() + this.limiter.waitTime() + Math.random() * Math.max(this.p.backoffMaxS, 1e-9);
+      this.queuedAt = mono();
     }
     if (mono() < this.readyAt || this.paused) return;
+    const hold = this.listenHold();
+    if (hold > 0) { this.readyAt = mono() + hold; return; }
     const wait = this.dutyWait(this.job[1].length);
     if (wait > 0) { this.readyAt = mono() + Math.min(wait, 5); return; }
     if (!this.limiter.tryConsume()) { this.readyAt = mono() + this.limiter.waitTime(); return; }
@@ -1775,8 +1801,10 @@ class La66Radio extends Radio {
     return La66Parser.checkBanner(this.banner, this.p);
   }
   handleLine(line) { for (const ev of La66Parser.parse(line)) this._event(ev); }
+  receiving() { return !!(this.pending && !this.pending.payload); }
   _event(ev) {
     const now = mono();
+    if (ev[0] === "rx_start" || ev[0] === "rx_data") this.heardAt = now;
     switch (ev[0]) {
       case "banner": this.banner[ev[1]] = ev[2]; break;
       case "rx_start": this._finalize(); this.pending = { payload: null, rssi: null, snr: null, t: Crypto.nowSeconds(), deadline: now + 0.5 }; break;
@@ -1848,6 +1876,7 @@ class GenericAtRadio extends Radio {
       const g = m.groups || {};
       let rssi = g.rssi !== undefined ? parseInt(g.rssi, 10) : null;
       let snr = g.snr !== undefined ? parseInt(g.snr, 10) : null;
+      this.heardAt = mono();
       if (g.payload === undefined) { this.meta = [rssi, snr, mono()]; return; }
       if (rssi === null && this.meta && mono() - this.meta[2] < 2) { rssi = this.meta[0]; snr = this.meta[1]; }
       this.meta = null;
@@ -1901,10 +1930,11 @@ class Node {
     this.logMaxRows = logMaxRows; this.logMaxDays = logMaxDays;
     this.inserts = 0; this.pending = new Map();
     this.awaiting = new Map(); this.acks = new Map(); this.seenDm = new Map(); this.timers = new Set();
+    this.unconfirmed = new Map();          // peer (lower case) -> direct messages with no receipt
     this.onMsg = () => {}; this.onUpdate = () => {}; this.onLog = () => {};
     this.lookups = new Map(); this.parts = new Map(); this.lastAnswer = 0;
     this.onLookup = () => {};             // {number, status: found|conflict|notfound, nick, handle}
-    this.radio = null; this.firmware = "?"; this.publicTag = false;
+    this.radio = null; this.firmware = "?"; this.publicTag = true;
     this.pruneLog();
     this.processPending();
   }
@@ -1919,6 +1949,10 @@ class Node {
   static ANSWER_DELAY = [0.3, 1.5];    // s before answering a lookup for my number
   static ANSWER_GAP = 3;               // s: answer at most this often
   static QUIET = new Set(["receipt", "lookup"]);
+  static AUTO_RESEND_MAX = 3;          // automatic resends of one private message, at most
+  static AUTO_RESEND_GAP = 30;         // s between automatic resends (doubles each time)
+  static AUTO_RESEND_AGE = 86400;      // s: older unconfirmed messages are left alone
+  static AUTO_RESEND_DELAY = [2, 6];   // s after hearing them
 
   get nick() { return this.keys.me; }
   get handle() { return this.keys.handle; }
@@ -1955,7 +1989,7 @@ class Node {
     // them much later would be refused); the user resends once the radio is back
     for (const [job, m] of this.pending) {
       this.pending.delete(job);
-      if (m.status === "queued") { m.status = "failed"; if (m.row) this.log.setTxOk(m.row, false); this.onUpdate(m); }
+      if (m.status === "queued") { m.status = "failed"; if (m.row) this.log.setTxOk(m.row, false); this._keepUnconfirmed(m); this.onUpdate(m); }
     }
     if (r) await r.close();
   }
@@ -2017,7 +2051,7 @@ class Node {
     const job = this.radio.send(frame);
     const m = { ts: Crypto.nowSeconds(), direction: "tx", kind: "direct", channel, sender: this.handle || this.nick || "me",
                 text, size: frame.length, job, status: "queued", airtime: Protocol.airtimeMs(frame.length), verified: true,
-                group: false, rssi: null, snr: null, peer, dmId: dmId(i) };
+                group: false, rssi: null, snr: null, peer, dmId: dmId(i), tries: 0, triedAt: Crypto.nowSeconds() };
     const [ch, snd] = this._logMeta(m);
     m.row = this.log.add("tx", frame, "direct", this._logText(m), null, null, m.airtime, m.ts, ch, snd);
     this._logged();
@@ -2030,7 +2064,8 @@ class Node {
     if (!this.radio) throw new KeyException("not connected to a radio");
     if (m.status === "queued" || m.status === "delivered") return m;
     const [frame, i] = this.keys.sealDirect(m.peer, m.text, true);
-    m.job = this.radio.send(frame); m.dmId = dmId(i); m.status = "queued";
+    m.job = this.radio.send(frame); m.dmId = dmId(i); m.status = "queued"; m.triedAt = Crypto.nowSeconds();
+    this._keepUnconfirmed(m);                       // the copy the user resent replaces older copies
     this.pending.set(m.job, m);
     this.onUpdate(m);
     return m;
@@ -2080,12 +2115,48 @@ class Node {
     if (m.kind === "direct" && r.ok) {
       const id = m.dmId;
       this.awaiting.set(`${m.peer.toLowerCase()}|${id}`, m);
-      this._later(Node.RECEIPT_WAIT, () => { if (m.status === "sent" && m.dmId === id) this._setStatus(m, "unconfirmed"); });
+      this._later(Node.RECEIPT_WAIT, () => {
+        if (m.status === "sent" && m.dmId === id) { this._setStatus(m, "unconfirmed"); this._keepUnconfirmed(m); }
+      });
     }
     if (m.status === "delivered") return;            // a receipt for an earlier copy came first
     m.status = r.ok ? "sent" : "failed";
     if (m.row) this.log.setTxOk(m.row, r.ok);
+    if (!r.ok) this._keepUnconfirmed(m);
     this.onUpdate(m);
+  }
+
+  // -- resend when they are back in range ---------------------------------------------------
+  _keepUnconfirmed(m) {
+    if (m.kind !== "direct" || m.direction !== "tx" || !m.peer) return;
+    const key = m.peer.toLowerCase();
+    let lst = this.unconfirmed.get(key) || [];
+    if (lst.includes(m)) return;
+    if (m.row) lst = lst.filter((x) => x.row !== m.row);   // history() rebuilt it: keep the newest copy
+    lst.push(m);
+    this.unconfirmed.set(key, lst.slice(-5));
+  }
+  // Someone we have unconfirmed private messages for was just heard: send them once more.
+  _heardFrom(peer) {
+    if (!peer) return;
+    const key = peer.toLowerCase(), now = Crypto.nowSeconds();
+    const lst = (this.unconfirmed.get(key) || []).filter((x) =>
+      ["unconfirmed", "failed", "queued", "sent"].includes(x.status) && now - x.ts < Node.AUTO_RESEND_AGE
+      && (x.tries || 0) < Node.AUTO_RESEND_MAX);
+    if (!lst.length) { this.unconfirmed.delete(key); return; }
+    this.unconfirmed.set(key, lst);
+    const [lo, hi] = Node.AUTO_RESEND_DELAY;
+    for (const m of lst) {
+      if (!["unconfirmed", "failed"].includes(m.status) || m._due) continue;
+      if (now - (m.triedAt || m.ts) < Node.AUTO_RESEND_GAP * 2 ** (m.tries || 0)) continue;
+      m._due = true;
+      this._later(lo + Math.random() * (hi - lo), () => {
+        m._due = false;
+        if (!["unconfirmed", "failed"].includes(m.status) || !this.radio || this.locked) return;
+        m.tries = (m.tries || 0) + 1;
+        try { this.resend(m); } catch (e) { /* unplugged or locked meanwhile */ }
+      });
+    }
   }
 
   // -- TextCast numbers --------------------------------------------------------------------
@@ -2161,7 +2232,7 @@ class Node {
       this._onDirectory(pkt);
       return;
     }
-    if (this.locked && Protocol.decode(pkt.payload).kind === "reserved") {
+    if (this.locked && Protocol.decode(pkt.payload).kind === "reserved" && Protocol.rawText(pkt.payload) === null) {
       const row = this.log.add("rx", pkt.payload, "pending", null, pkt.rssi, pkt.snr, null, pkt.t);
       this._logged();
       this.buffer.push([row, pkt]);
@@ -2170,6 +2241,7 @@ class Node {
       return;
     }
     const m = this.classify(pkt);
+    this._heardFrom(m.peer || (["plain", "raw"].includes(m.kind) ? m.sender : null));
     if (m.kind === "receipt") {
       this.log.add("rx", pkt.payload, "receipt", null, pkt.rssi, pkt.snr, null, pkt.t);
       this._logged();
@@ -2216,10 +2288,21 @@ class Node {
         const name = op.verified ? this.keys.display(op.sender, op.pub) : op.sender;
         return mk(op.kind, op.source, name, Protocol.clean(op.text), op.verified);
       }
+      const raw = this._raw(pkt, mk, d.text !== null);
+      if (raw) return raw;
       if (d.text !== null) return mk("unverified", "public", null, d.text);
       return mk("locked", "other", null, `[${pkt.payload.length} B sealed]`);
     }
-    return mk("undecoded", "other", null, `[${pkt.payload.length} B undecoded]`);
+    return this._raw(pkt, mk) || mk("undecoded", "other", null, `[${pkt.payload.length} B undecoded]`);
+  }
+  // Text from a non-TextCast device: shown in Public. Text starting with H-O looks like a
+  // signed frame, so it only counts with a "nick: " in front (needName).
+  _raw(pkt, mk, needName = false) {
+    const t = Protocol.rawText(pkt.payload);
+    if (t === null) return null;
+    const m = Protocol.CALLSIGN.exec(t);
+    if (needName && !m) return null;
+    return m ? mk("raw", "public", m[1], t.slice(m[0].length)) : mk("raw", "public", null, t);
   }
 
   // -- lock / unlock -------------------------------------------------------------------------
@@ -2260,10 +2343,14 @@ class Node {
       let flag = "u", name = sender;
       if (sender && sender.length > 1 && sender[1] === ":" && "gvu".includes(sender[0])) { flag = sender[0]; name = sender.slice(2); }
       const status = r.dir === "tx" ? ({ 0: "failed", 1: "sent", 2: "delivered", 3: "unconfirmed" }[r.tx_ok] || "unknown") : null;
-      out.push({ ts: r.ts, direction: r.dir, kind: r.kind || "plain", channel: channel || (r.kind === "plain" ? "public" : "other"),
+      const m = { ts: r.ts, direction: r.dir, kind: r.kind || "plain", channel: channel || (r.kind === "plain" ? "public" : "other"),
                  sender: name, text, rssi: r.rssi, snr: r.snr, size: payload.length, status, airtime: r.airtime_ms,
                  verified: flag === "v", group: flag === "g", row: r.id,
-                 peer: channel && channel.startsWith("@") ? channel.slice(1) : undefined });
+                 peer: channel && channel.startsWith("@") ? channel.slice(1) : undefined };
+      if (m.kind === "direct" && m.direction === "tx" && ["unconfirmed", "failed"].includes(status)) {
+        m.tries = 0; m.triedAt = m.ts; this._keepUnconfirmed(m);
+      }
+      out.push(m);
     }
     return out;
   }

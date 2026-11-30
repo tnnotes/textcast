@@ -1,6 +1,6 @@
 {
- "generated": "2026-11-28 02:30:56",
- "t": 1795833056.762615,
+ "generated": "2026-11-28 08:55:03",
+ "t": 1795856103.1488965,
  "ed25519": [
   {
    "seed": "28554ffdaccebd7ecb9f313a72e272e27fe3f2c7b1d15b1c6a7df5a361769dd8",
@@ -74,12 +74,12 @@
    "b32": "mfrgg"
   },
   {
-   "bytes": "0d4ca0558f4e903b564389edc889e9dad02d7e682ff85e252a761593fd04c462",
-   "b32": "bvgkavmpj2idwvsdrhw4rcpj3lic27tif74f4jjkoykzh7ieyrra"
+   "bytes": "e4288d8c560a2062ede54764c52eb6e8587ba1b7a86b3fcec744a9ae894f7525",
+   "b32": "4qui3dcwbiqgf3pfi5smklvw5bmhxinxvbvt7twhisu25ckpousq"
   },
   {
-   "bytes": "476a00f30dea29df3d1e6c4d3175ab86",
-   "b32": "i5vab4yn5iu56pi6nrgtc5nlqy"
+   "bytes": "20b4227cdacd9d4128caccef6dfa16b1",
+   "b32": "ec2ce7g2zwouckgkztxw36qwwe"
   }
  ],
  "fingerprint": [
@@ -132,34 +132,34 @@
   {
    "secret": "acef144dd7ab5b4839e3f9e6e469cdf7",
    "mode": 80,
-   "i": 122058240,
+   "i": 122156800,
    "text": "78696e206368c3a06f",
    "encrypt": true,
-   "frame": "50009829a392d8f6b6fb03dcc4dbf7a5"
+   "frame": "50004da13709e3f43d0206d4b67f7829"
   },
   {
    "secret": "082823e4a18ca84660c4e739a3876bc2",
    "mode": 72,
-   "i": 122058241,
+   "i": 122156801,
    "text": "7369676e65642074657874",
    "encrypt": false,
-   "frame": "48017369676e656420746578746528385a5f"
+   "frame": "48017369676e656420746578745f1fbbd12b"
   },
   {
    "secret": "33b4aa48133588a36062a7e50c1417f3",
    "mode": 80,
-   "i": 122058242,
+   "i": 122156802,
    "text": "6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
    "encrypt": true,
-   "frame": "500220792c62e9f924a123978f04a997042943cf65b219501763c10639b78dccc644eb90c56ade072811cc63cecfc3b8f6e672a8f3e24625a194d177265eec7d797db0ec5c16b4742ec3884ef8403ba8f68e635f08b1ed"
+   "frame": "50029cb82096df1cf024026d3fbc6c86c8a2ea42c7239b4516d1064081dc0ec68211c8a48dc57b75ca477be52cd49ee34bea73b4dfd47be449227db0a6281552f6b722ea1fabe79568ae3e4c45c19f298a66677e2a753a"
   },
   {
    "secret": "eec26b53f258a25a0a346ebf5b7fb574",
    "mode": 80,
-   "i": 122058243,
+   "i": 122156803,
    "text": "",
    "encrypt": true,
-   "frame": "500327cd8339dd"
+   "frame": "50036a4afc952e"
   }
  ],
  "candidates": [
@@ -167,123 +167,123 @@
    "last_i": 0,
    "hint": null,
    "first": [
-    122058240,
-    122058241,
-    122058242,
-    122058243,
-    122058244,
-    122058245,
-    122058246,
-    122058247,
-    122058248,
-    122058249,
-    122058250,
-    122058251,
-    122058252,
-    122058253,
-    122058254,
-    122058255,
-    122057984,
-    122057985,
-    122057986,
-    122057987,
-    122057988,
-    122057989,
-    122057990,
-    122057991,
-    122057992,
-    122057993,
-    122057994,
-    122057995,
-    122057996,
-    122057997,
-    122057998,
-    122057999,
-    122058496,
-    122058497,
-    122058498,
-    122058499,
-    122058500,
-    122058501,
-    122058502,
-    122058503
+    122156800,
+    122156801,
+    122156802,
+    122156803,
+    122156804,
+    122156805,
+    122156806,
+    122156807,
+    122156808,
+    122156809,
+    122156810,
+    122156811,
+    122156812,
+    122156813,
+    122156814,
+    122156815,
+    122156544,
+    122156545,
+    122156546,
+    122156547,
+    122156548,
+    122156549,
+    122156550,
+    122156551,
+    122156552,
+    122156553,
+    122156554,
+    122156555,
+    122156556,
+    122156557,
+    122156558,
+    122156559,
+    122157056,
+    122157057,
+    122157058,
+    122157059,
+    122157060,
+    122157061,
+    122157062,
+    122157063
    ]
   },
   {
    "last_i": 0,
    "hint": 5,
    "first": [
-    122058245,
-    122057989,
-    122058501,
-    122057733,
-    122058757,
-    122057477,
-    122059013,
-    122057221,
-    122059269,
-    122056965,
-    122059525,
-    122059781
+    122156805,
+    122156549,
+    122157061,
+    122156293,
+    122157317,
+    122156037,
+    122157573,
+    122155781,
+    122157829,
+    122155525,
+    122158085,
+    122158341
    ]
   },
   {
-   "last_i": 122058243,
+   "last_i": 122156803,
    "hint": 7,
    "first": [
-    122058247,
-    122058503,
-    122058759,
-    122059015,
-    122059271,
-    122059527,
-    122059783
+    122156807,
+    122157063,
+    122157319,
+    122157575,
+    122157831,
+    122158087,
+    122158343
    ]
   },
   {
-   "last_i": 122058243,
+   "last_i": 122156803,
    "hint": null,
    "first": [
-    122058244,
-    122058245,
-    122058246,
-    122058247,
-    122058248,
-    122058249,
-    122058250,
-    122058251,
-    122058252,
-    122058253,
-    122058254,
-    122058255,
-    122058256,
-    122058257,
-    122058258,
-    122058259,
-    122058260,
-    122058261,
-    122058262,
-    122058263,
-    122058264,
-    122058265,
-    122058266,
-    122058267,
-    122058268,
-    122058269,
-    122058270,
-    122058271,
-    122058272,
-    122058273,
-    122058274,
-    122058275,
-    122058276,
-    122058277,
-    122058278,
-    122058279,
-    122058280,
-    122058281,
-    122058282,
-    122058283
+    122156804,
+    122156805,
+    122156806,
+    122156807,
+    122156808,
+    122156809,
+    122156810,
+    122156811,
+    122156812,
+    122156813,
+    122156814,
+    122156815,
+    122156816,
+    122156817,
+    122156818,
+    122156819,
+    122156820,
+    122156821,
+    122156822,
+    122156823,
+    122156824,
+    122156825,
+    122156826,
+    122156827,
+    122156828,
+    122156829,
+    122156830,
+    122156831,
+    122156832,
+    122156833,
+    122156834,
+    122156835,
+    122156836,
+    122156837,
+    122156838,
+    122156839,
+    122156840,
+    122156841,
+    122156842,
+    122156843
    ]
   }
  ],
@@ -2671,47 +2671,47 @@
   ]
  },
  "keyring": {
-  "tuan_json": "{\n  \"me\": \"Tuan\",\n  \"own\": {\n    \"news\": {\n      \"secret\": \"qnzpg4wgwc2wwf3ptpbaalqyni\",\n      \"last_i\": 122058496\n    }\n  },\n  \"follow\": {},\n  \"groups\": {\n    \"team\": {\n      \"secret\": \"qrdwu73bwrpdedwn4cats7k35u\",\n      \"members\": {\n        \"tuan#bxwd\": {\n          \"i\": 0,\n          \"pub\": \"c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka\",\n          \"name\": \"Tuan#BXWD\"\n        },\n        \"lan#o54p\": {\n          \"i\": 0,\n          \"pub\": \"jk2n4ei3ypj3mppv3mczgszhcf3e4l7knjgezcomjaxkcjo4gv5a\",\n          \"name\": \"Lan#O54P\"\n        }\n      }\n    }\n  },\n  \"contacts\": {\n    \"jk2n4ei3ypj3mppv3mczgszhcf3e4l7knjgezcomjaxkcjo4gv5a\": {\n      \"name\": \"Lan (school)\",\n      \"handle\": \"Lan#O54P\",\n      \"dm_out\": 0,\n      \"dm_in\": 0,\n      \"verified\": true,\n      \"number\": \"6158032182\"\n    }\n  },\n  \"log_secret\": \"hrmiqyitcjm22zyvd5idepjqcamisc6rpuzeubixockyp5icuoda\",\n  \"id_seed\": \"2tnqmwcpobvma3b7zw4rngwqgvq67unuau6yagl6ye5ig6hsitqq\"\n}",
-  "lan_json": "{\n  \"me\": \"Lan\",\n  \"own\": {},\n  \"follow\": {\n    \"news\": {\n      \"owner\": \"Tuan#BXWD\",\n      \"pub\": \"c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka\",\n      \"verified\": true,\n      \"sig\": \"ajfcopqjl25mzjetf32l32ggasplgbl7kkbdmm3xa7yf62vccpw7dkdbryxriy5f3h6q4bhqc73ubcnzewewk6jzxj7mdwjw3hexmaa\",\n      \"secret\": \"qnzpg4wgwc2wwf3ptpbaalqyni\",\n      \"last_i\": 0,\n      \"label\": \"news\"\n    }\n  },\n  \"groups\": {\n    \"team\": {\n      \"secret\": \"qrdwu73bwrpdedwn4cats7k35u\",\n      \"members\": {\n        \"tuan#bxwd\": {\n          \"i\": 0,\n          \"pub\": \"c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka\",\n          \"name\": \"Tuan#BXWD\"\n        },\n        \"lan#o54p\": {\n          \"i\": 122058497,\n          \"pub\": \"jk2n4ei3ypj3mppv3mczgszhcf3e4l7knjgezcomjaxkcjo4gv5a\",\n          \"name\": \"Lan#O54P\"\n        }\n      }\n    }\n  },\n  \"contacts\": {},\n  \"log_secret\": \"2pyd2erfwr3sb3fny7bkeq255giv3b56qz34bppvzldj3bk6kbiq\",\n  \"id_seed\": \"d2izxgy346ex5bu4mjrrtuvmsb625nsqa6bkbsglabbtemngbk3q\"\n}",
-  "tuan_handle": "Tuan#BXWD",
-  "tuan_lid": "lid1:Tuan#BXWD:c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka",
-  "tuan_fp": "BXWD-TUDP-BBRE",
-  "lan_handle": "Lan#O54P",
-  "lan_lid": "lid1:Lan#O54P:jk2n4ei3ypj3mppv3mczgszhcf3e4l7knjgezcomjaxkcjo4gv5a",
-  "share_news": "lts3:Tuan#BXWD:c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka:news:qnzpg4wgwc2wwf3ptpbaalqyni:ajfcopqjl25mzjetf32l32ggasplgbl7kkbdmm3xa7yf62vccpw7dkdbryxriy5f3h6q4bhqc73ubcnzewewk6jzxj7mdwjw3hexmaa",
-  "share_team": "ltg2:team:qrdwu73bwrpdedwn4cats7k35u:Lan#O54P=jk2n4ei3ypj3mppv3mczgszhcf3e4l7knjgezcomjaxkcjo4gv5a,Tuan#BXWD=c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka",
-  "lan_share_news": "lts3:Tuan#BXWD:c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka:news:qnzpg4wgwc2wwf3ptpbaalqyni:ajfcopqjl25mzjetf32l32ggasplgbl7kkbdmm3xa7yf62vccpw7dkdbryxriy5f3h6q4bhqc73ubcnzewewk6jzxj7mdwjw3hexmaa",
+  "tuan_json": "{\n  \"me\": \"Tuan\",\n  \"own\": {\n    \"news\": {\n      \"secret\": \"2ghgkzdbjb7ryax2sfjs23rqqi\",\n      \"last_i\": 122157056\n    }\n  },\n  \"follow\": {},\n  \"groups\": {\n    \"team\": {\n      \"secret\": \"h535b5wxwrocageark64jlolji\",\n      \"members\": {\n        \"tuan#slod\": {\n          \"i\": 0,\n          \"pub\": \"tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq\",\n          \"name\": \"Tuan#SLOD\"\n        },\n        \"lan#c3wi\": {\n          \"i\": 0,\n          \"pub\": \"nh34mzobpfqounpo53awjw6rdlk6a3witu3yus4b6w3yb3g2fbzq\",\n          \"name\": \"Lan#C3WI\"\n        }\n      }\n    }\n  },\n  \"contacts\": {\n    \"nh34mzobpfqounpo53awjw6rdlk6a3witu3yus4b6w3yb3g2fbzq\": {\n      \"name\": \"Lan (school)\",\n      \"handle\": \"Lan#C3WI\",\n      \"dm_out\": 0,\n      \"dm_in\": 0,\n      \"verified\": true,\n      \"number\": \"6470702611\"\n    }\n  },\n  \"log_secret\": \"nyrburjma33ziplyrw4ladurwsyc6h4mpixnuvr7tmcpn5c3a2pa\",\n  \"id_seed\": \"jvrwsanldtpevwcsj7bszdfmkjgqbyvv7k4b6jsl47ethwhygfba\"\n}",
+  "lan_json": "{\n  \"me\": \"Lan\",\n  \"own\": {},\n  \"follow\": {\n    \"news\": {\n      \"owner\": \"Tuan#SLOD\",\n      \"pub\": \"tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq\",\n      \"verified\": true,\n      \"sig\": \"gf4j3njpc7rjip3fbmch6f7hmu5wj54rzqsqltgl2sjrjn3aolzwwu342lqlrnkxzqwayjojzoqhud5cubh2f25yc4dz47lcqznwaba\",\n      \"secret\": \"2ghgkzdbjb7ryax2sfjs23rqqi\",\n      \"last_i\": 0,\n      \"label\": \"news\"\n    }\n  },\n  \"groups\": {\n    \"team\": {\n      \"secret\": \"h535b5wxwrocageark64jlolji\",\n      \"members\": {\n        \"tuan#slod\": {\n          \"i\": 0,\n          \"pub\": \"tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq\",\n          \"name\": \"Tuan#SLOD\"\n        },\n        \"lan#c3wi\": {\n          \"i\": 122157057,\n          \"pub\": \"nh34mzobpfqounpo53awjw6rdlk6a3witu3yus4b6w3yb3g2fbzq\",\n          \"name\": \"Lan#C3WI\"\n        }\n      }\n    }\n  },\n  \"contacts\": {},\n  \"log_secret\": \"uerdwiv6tv6d5csmoqaj7harkjwhi43ukdr5vtdmjymu3tn4gmja\",\n  \"id_seed\": \"dhnkcmbufptc67bqc4oucly4wee2cxwyp2ijt4rtmctzp7mytgca\"\n}",
+  "tuan_handle": "Tuan#SLOD",
+  "tuan_lid": "lid1:Tuan#SLOD:tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq",
+  "tuan_fp": "SLOD-ZLIY-4HUV",
+  "lan_handle": "Lan#C3WI",
+  "lan_lid": "lid1:Lan#C3WI:nh34mzobpfqounpo53awjw6rdlk6a3witu3yus4b6w3yb3g2fbzq",
+  "share_news": "lts3:Tuan#SLOD:tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq:news:2ghgkzdbjb7ryax2sfjs23rqqi:gf4j3njpc7rjip3fbmch6f7hmu5wj54rzqsqltgl2sjrjn3aolzwwu342lqlrnkxzqwayjojzoqhud5cubh2f25yc4dz47lcqznwaba",
+  "share_team": "ltg2:team:h535b5wxwrocageark64jlolji:Lan#C3WI=nh34mzobpfqounpo53awjw6rdlk6a3witu3yus4b6w3yb3g2fbzq,Tuan#SLOD=tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq",
+  "lan_share_news": "lts3:Tuan#SLOD:tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq:news:2ghgkzdbjb7ryax2sfjs23rqqi:gf4j3njpc7rjip3fbmch6f7hmu5wj54rzqsqltgl2sjrjn3aolzwwu342lqlrnkxzqwayjojzoqhud5cubh2f25yc4dz47lcqznwaba",
   "frames": {
-   "lan_group_sealed": "5000f4a4f2f56ba5f8282f2e15689244447d",
-   "lan_group_signed": "48017369676e656420746f207465616db165185c0f",
-   "tuan_news": "5000f685f751efa268b76c3b674b2d861ebc038ee8f0a70e5a",
-   "lan_join": "50b0519069794f9913439d668264c97239e905dfbaa062c84768e56ef130d2141dbb33324fd9e24148feff6b418ea773f891e7733ee1c8d5bea757"
+   "lan_group_sealed": "50007ee436e5f86bb05f5471ca4f575b01f6",
+   "lan_group_signed": "48017369676e656420746f207465616d2cf030c64d",
+   "tuan_news": "50005cf07099e0ec34cd59c330ac036fa03d83c28563454da6",
+   "lan_join": "505734b6ddd0cfb840950bfb403dfbecbe7d409f381695831007258b011dc3ad613bca673708f416f77df4c436c949c0546915fd6f200250b8dc66"
   },
-  "t": 1795833056.941952,
+  "t": 1795856103.3206577,
   "expected": {
    "lan_group_sealed": {
     "kind": "sealed",
     "source": "team",
-    "sender": "Lan#O54P",
+    "sender": "Lan#C3WI",
     "text": "chào nhóm",
-    "counter": 122058496,
+    "counter": 122157056,
     "group": true,
     "verified": false
    },
    "lan_group_signed": {
     "kind": "signed",
     "source": "team",
-    "sender": "Lan#O54P",
+    "sender": "Lan#C3WI",
     "text": "signed to team",
-    "counter": 122058497,
+    "counter": 122157057,
     "group": true,
     "verified": false
    },
    "lan_join": {
     "kind": "join",
     "source": "team",
-    "sender": "Lan#O54P",
-    "text": "Lan#O54P is here",
+    "sender": "Lan#C3WI",
+    "text": "Lan#C3WI is here",
     "counter": 0,
     "group": true,
     "verified": false
@@ -2719,45 +2719,45 @@
    "tuan_news": {
     "kind": "sealed",
     "source": "news",
-    "sender": "Tuan#BXWD",
+    "sender": "Tuan#SLOD",
     "text": "tin tức hôm nay",
-    "counter": 122058496,
+    "counter": 122157056,
     "group": false,
     "verified": true
    }
   }
  },
  "direct": {
-  "lan_json": "{\n  \"me\": \"Lan\",\n  \"own\": {},\n  \"follow\": {\n    \"news\": {\n      \"owner\": \"Tuan#BXWD\",\n      \"pub\": \"c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka\",\n      \"verified\": true,\n      \"sig\": \"ajfcopqjl25mzjetf32l32ggasplgbl7kkbdmm3xa7yf62vccpw7dkdbryxriy5f3h6q4bhqc73ubcnzewewk6jzxj7mdwjw3hexmaa\",\n      \"secret\": \"qnzpg4wgwc2wwf3ptpbaalqyni\",\n      \"last_i\": 0,\n      \"label\": \"news\"\n    }\n  },\n  \"groups\": {\n    \"team\": {\n      \"secret\": \"qrdwu73bwrpdedwn4cats7k35u\",\n      \"members\": {\n        \"tuan#bxwd\": {\n          \"i\": 0,\n          \"pub\": \"c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka\",\n          \"name\": \"Tuan#BXWD\"\n        },\n        \"lan#o54p\": {\n          \"i\": 122058497,\n          \"pub\": \"jk2n4ei3ypj3mppv3mczgszhcf3e4l7knjgezcomjaxkcjo4gv5a\",\n          \"name\": \"Lan#O54P\"\n        }\n      }\n    }\n  },\n  \"contacts\": {\n    \"c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka\": {\n      \"name\": \"Anh Tuấn\",\n      \"handle\": \"Tuan#BXWD\",\n      \"dm_out\": 122058498,\n      \"dm_in\": 0,\n      \"verified\": true,\n      \"number\": \"5686383703\"\n    }\n  },\n  \"log_secret\": \"2pyd2erfwr3sb3fny7bkeq255giv3b56qz34bppvzldj3bk6kbiq\",\n  \"id_seed\": \"d2izxgy346ex5bu4mjrrtuvmsb625nsqa6bkbsglabbtemngbk3q\"\n}",
-  "tuan_json": "{\n  \"me\": \"Tuan\",\n  \"own\": {\n    \"news\": {\n      \"secret\": \"qnzpg4wgwc2wwf3ptpbaalqyni\",\n      \"last_i\": 122058496\n    }\n  },\n  \"follow\": {},\n  \"groups\": {\n    \"team\": {\n      \"secret\": \"qrdwu73bwrpdedwn4cats7k35u\",\n      \"members\": {\n        \"tuan#bxwd\": {\n          \"i\": 0,\n          \"pub\": \"c6yx2esap2dshwguz2xyvxv6luk57n5ghdk4hvu442equ5uoneka\",\n          \"name\": \"Tuan#BXWD\"\n        },\n        \"lan#o54p\": {\n          \"i\": 122058497,\n          \"pub\": \"jk2n4ei3ypj3mppv3mczgszhcf3e4l7knjgezcomjaxkcjo4gv5a\",\n          \"name\": \"Lan#O54P\"\n        }\n      }\n    }\n  },\n  \"contacts\": {\n    \"jk2n4ei3ypj3mppv3mczgszhcf3e4l7knjgezcomjaxkcjo4gv5a\": {\n      \"name\": \"Lan (school)\",\n      \"handle\": \"Lan#O54P\",\n      \"dm_out\": 0,\n      \"dm_in\": 0,\n      \"verified\": true,\n      \"number\": \"6158032182\"\n    }\n  },\n  \"id_seed\": \"2tnqmwcpobvma3b7zw4rngwqgvq67unuau6yagl6ye5ig6hsitqq\",\n  \"log_secret\": \"hrmiqyitcjm22zyvd5idepjqcamisc6rpuzeubixockyp5icuoda\"\n}",
-  "shared": "6eadd7d9b39c333788493cc3323847321b62a996d1f0ecbd622f8a870d0a2ed1",
+  "lan_json": "{\n  \"me\": \"Lan\",\n  \"own\": {},\n  \"follow\": {\n    \"news\": {\n      \"owner\": \"Tuan#SLOD\",\n      \"pub\": \"tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq\",\n      \"verified\": true,\n      \"sig\": \"gf4j3njpc7rjip3fbmch6f7hmu5wj54rzqsqltgl2sjrjn3aolzwwu342lqlrnkxzqwayjojzoqhud5cubh2f25yc4dz47lcqznwaba\",\n      \"secret\": \"2ghgkzdbjb7ryax2sfjs23rqqi\",\n      \"last_i\": 0,\n      \"label\": \"news\"\n    }\n  },\n  \"groups\": {\n    \"team\": {\n      \"secret\": \"h535b5wxwrocageark64jlolji\",\n      \"members\": {\n        \"tuan#slod\": {\n          \"i\": 0,\n          \"pub\": \"tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq\",\n          \"name\": \"Tuan#SLOD\"\n        },\n        \"lan#c3wi\": {\n          \"i\": 122157057,\n          \"pub\": \"nh34mzobpfqounpo53awjw6rdlk6a3witu3yus4b6w3yb3g2fbzq\",\n          \"name\": \"Lan#C3WI\"\n        }\n      }\n    }\n  },\n  \"contacts\": {\n    \"tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq\": {\n      \"name\": \"Anh Tuấn\",\n      \"handle\": \"Tuan#SLOD\",\n      \"dm_out\": 122157058,\n      \"dm_in\": 0,\n      \"verified\": true,\n      \"number\": \"9926716466\"\n    }\n  },\n  \"log_secret\": \"uerdwiv6tv6d5csmoqaj7harkjwhi43ukdr5vtdmjymu3tn4gmja\",\n  \"id_seed\": \"dhnkcmbufptc67bqc4oucly4wee2cxwyp2ijt4rtmctzp7mytgca\"\n}",
+  "tuan_json": "{\n  \"me\": \"Tuan\",\n  \"own\": {\n    \"news\": {\n      \"secret\": \"2ghgkzdbjb7ryax2sfjs23rqqi\",\n      \"last_i\": 122157056\n    }\n  },\n  \"follow\": {},\n  \"groups\": {\n    \"team\": {\n      \"secret\": \"h535b5wxwrocageark64jlolji\",\n      \"members\": {\n        \"tuan#slod\": {\n          \"i\": 0,\n          \"pub\": \"tslr2wmxhswdygrwsh554hact5sl2hoslitfppgglg2so4xmubbq\",\n          \"name\": \"Tuan#SLOD\"\n        },\n        \"lan#c3wi\": {\n          \"i\": 122157057,\n          \"pub\": \"nh34mzobpfqounpo53awjw6rdlk6a3witu3yus4b6w3yb3g2fbzq\",\n          \"name\": \"Lan#C3WI\"\n        }\n      }\n    }\n  },\n  \"contacts\": {\n    \"nh34mzobpfqounpo53awjw6rdlk6a3witu3yus4b6w3yb3g2fbzq\": {\n      \"name\": \"Lan (school)\",\n      \"handle\": \"Lan#C3WI\",\n      \"dm_out\": 0,\n      \"dm_in\": 0,\n      \"verified\": true,\n      \"number\": \"6470702611\"\n    }\n  },\n  \"id_seed\": \"jvrwsanldtpevwcsj7bszdfmkjgqbyvv7k4b6jsl47ethwhygfba\",\n  \"log_secret\": \"nyrburjma33ziplyrw4ladurwsyc6h4mpixnuvr7tmcpn5c3a2pa\"\n}",
+  "shared": "c3add5a81cbe6452cdf700b507060dfd0ab5669db3a9ac46f80288cdbac24c12",
   "frames": {
-   "text": "500063e2a1ec285bfeb38f490e601791a3757dc4e0bb2b51fd610fcef0ebe8",
-   "resend": "5001af47442db1371193bdbdd6ce9ede19a7d7407b102d99c45db0fe68e6a2",
-   "receipt": "50024e5dd355db30eace911a2b6d28ba"
+   "text": "5000007fdde108348168ccfd5f88596bf8620e53e0ff9238e196016de501ec",
+   "resend": "50016651a87e5fbdb1f485759b3e0b2dc2b422273946aee0a47e996f20273f",
+   "receipt": "5002413a2bd7f499d9949608a29748bd"
   },
   "expected": {
    "text": {
     "kind": "direct",
-    "source": "@Lan#O54P",
+    "source": "@Lan#C3WI",
     "sender": "Lan (school)",
     "text": "gặp nhau lúc 7 giờ",
     "inner": "text",
     "acks": [],
-    "counter": 122058496
+    "counter": 122157056
    },
    "resend": {
     "kind": "direct",
-    "source": "@Lan#O54P",
+    "source": "@Lan#C3WI",
     "sender": "Lan (school)",
     "text": "gặp nhau lúc 7 giờ",
     "inner": "resend",
     "acks": [],
-    "counter": 122058497
+    "counter": 122157057
    },
    "receipt": {
     "kind": "direct",
-    "source": "@Lan#O54P",
+    "source": "@Lan#C3WI",
     "sender": "Lan (school)",
     "text": "",
     "inner": "receipt",
@@ -2765,10 +2765,10 @@
      3197704724,
      42
     ],
-    "counter": 122058498
+    "counter": 122157058
    }
   },
-  "t": 1795833056.99432,
+  "t": 1795856103.3691533,
   "bad_keys": [
    "0100000000000000000000000000000000000000000000000000000000000000",
    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
@@ -2787,45 +2787,45 @@
     "shown": "828 354 4198"
    },
    {
-    "pub": "17b17d12407e8723d8d4ceaf8adebe5d15dfb7a638d5c3d69ce6890a768e6914",
-    "number": "5686383703",
-    "shown": "568 638 3703"
+    "pub": "9c971d59973cac3c1a3691fbde1c029f64bd1dd25a2657bcc659b52772eca043",
+    "number": "9926716466",
+    "shown": "992 671 6466"
    },
    {
-    "pub": "4ab4de111bc3d3b63df5db05934b2711764e2fea6a4c4c89cc482ea125dc357a",
-    "number": "6158032182",
-    "shown": "615 803 2182"
+    "pub": "69f7c665c17960ea35eeeec164dbd11ad5e06ec89d378a4b81f5b780ecda2873",
+    "number": "6470702611",
+    "shown": "647 070 2611"
    }
   ],
   "lookup": {
-   "number": "6158032182",
-   "frame": "5851016f0c1d36"
+   "number": "6470702611",
+   "frame": "58510181af1613"
   },
   "answers": [
    {
-    "pub": "4ab4de111bc3d3b63df5db05934b2711764e2fea6a4c4c89cc482ea125dc357a",
+    "pub": "69f7c665c17960ea35eeeec164dbd11ad5e06ec89d378a4b81f5b780ecda2873",
     "nick": "Lan",
     "id": 7,
     "max": 100,
     "frames": [
-     "584107014ab4de111bc3d3b63df5db05934b2711764e2fea6a4c4c89cc482ea125dc357a4c616e"
+     "5841070169f7c665c17960ea35eeeec164dbd11ad5e06ec89d378a4b81f5b780ecda28734c616e"
     ]
    },
    {
-    "pub": "4ab4de111bc3d3b63df5db05934b2711764e2fea6a4c4c89cc482ea125dc357a",
+    "pub": "69f7c665c17960ea35eeeec164dbd11ad5e06ec89d378a4b81f5b780ecda2873",
     "nick": "Trần Thị Lan",
     "id": 200,
     "max": 23,
     "frames": [
-     "5841c8034ab4de111bc3d3b63df5db05934b2711764e2f",
-     "5841c813ea6a4c4c89cc482ea125dc357a5472e1baa76e",
+     "5841c80369f7c665c17960ea35eeeec164dbd11ad5e06e",
+     "5841c813c89d378a4b81f5b780ecda28735472e1baa76e",
      "5841c823205468e1bb8b204c616e"
     ]
    }
   ],
   "good": [
    "512 384 9076",
-   "(568) 638-3703"
+   "(992) 671-6466"
   ],
   "bad": [
    "5123849070",
@@ -2835,7 +2835,7 @@
   ]
  },
  "vault": {
-  "blob": "4c5449443150d7d6ed7561fc94b8a7f6284908ec6f929af4a217e2020f977c53bb087eaac24dccd84e949da1ae6e211d79ed679ac39fcf35a0a6dce6b204dabcb7c525af4ca0202595b3a019c7c4b8ead5b9eb",
+  "blob": "4c5449443190ccad68dbec7138366a3d4b7436a0f2c646e3bfa8c0d3f8684dff61988040fef32423babe56afe77ba0ff24a8fd501b33331190ec7db74273e16b7a88b138d1ea3e8f41f2a10a351852f58fe66d",
   "pass": "passphrase-123",
   "json": {
    "me": "Vault",
@@ -2848,7 +2848,7 @@
  },
  "logcipher": {
   "secret": "0909090909090909090909090909090909090909090909090909090909090909",
-  "enc": "enc1:wYiyiq2WYnA3BJwrXcvXmrwm8LKF6jXYRbnYbT0G",
+  "enc": "enc1:A5OqbzAPV/R1JUKu8LQBlkMg5H0F6NGqd4Il3yly",
   "text": "nhật ký"
  }
 }

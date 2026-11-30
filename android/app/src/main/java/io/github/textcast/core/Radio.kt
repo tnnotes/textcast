@@ -123,6 +123,10 @@ object La66Parser {
 // Radio base: TX queue, rate limit, random backoff, duty cycle, reader/writer threads
 // ---------------------------------------------------------------------------------
 
+/** Soft listen-before-talk (see la66.py): guard = LISTEN_GUARD x backoff after a packet is heard. */
+const val LISTEN_GUARD = 0.25
+const val LISTEN_MAX_HOLD = 10.0
+
 abstract class Radio(
     protected val link: SerialLink,
     val baud: Int,
@@ -144,6 +148,7 @@ abstract class Radio(
     @Volatile private var paused = false
     private var reader: Thread? = null
     private var writer: Thread? = null
+    @Volatile var heardAt = -1e9; protected set      // monotonic time a packet was last heard
 
     // TX completion signalling
     protected val txLock = Object()
@@ -239,14 +244,18 @@ abstract class Radio(
     private fun writeLoop() {
         var job: Pair<Int, ByteArray>? = null
         var readyAt = 0.0
+        var queuedAt = 0.0
         while (running) {
             val ctrl = ctrlq.poll()
             if (ctrl != null) { write(ctrl); sleepS(0.05); continue }
             if (job == null) {
                 job = txq.poll(50, TimeUnit.MILLISECONDS) ?: continue
                 readyAt = MONOTONIC.now() + limiter.waitTime() + Random.nextDouble(0.0, maxOf(p.backoffMaxS, 1e-9))
+                queuedAt = MONOTONIC.now()
             }
             if (MONOTONIC.now() < readyAt || paused) { sleepS(0.05); continue }
+            val hold = listenHold(queuedAt)
+            if (hold > 0) { readyAt = MONOTONIC.now() + hold; continue }
             val wait = dutyWait(job.second.size)
             if (wait > 0) { readyAt = MONOTONIC.now() + minOf(wait, 5.0); continue }
             if (!limiter.tryConsume()) { readyAt = MONOTONIC.now() + limiter.waitTime(); continue }
@@ -257,6 +266,18 @@ abstract class Radio(
             job = null
         }
     }
+
+    /** Soft listen-before-talk: seconds to hold a frame because the channel was just busy. */
+    fun listenHold(queuedAt: Double): Double {
+        val now = MONOTONIC.now()
+        if (now - queuedAt >= LISTEN_MAX_HOLD) return 0.0
+        val guard = LISTEN_GUARD * p.backoffMaxS
+        if (!receiving() && now - heardAt >= guard) return 0.0
+        return guard + Random.nextDouble(0.0, maxOf(p.backoffMaxS, 1e-9))
+    }
+
+    protected open fun receiving(): Boolean = false
+    protected fun heard() { heardAt = MONOTONIC.now() }
 
     /** Seconds until a frame fits the duty-cycle budget (0 = now). */
     fun dutyWait(frameLen: Int): Double {
@@ -280,6 +301,7 @@ class La66Radio(link: SerialLink, baud: Int = 9600, val fetchSnr: Boolean = true
 
     private var pending: Pending? = null
     private val rxLock = Any()
+    override fun receiving(): Boolean = pending?.let { it.payload == null } ?: false
     private val rxOn = Object()
     @Volatile private var rxOnFlag = false
 
@@ -301,6 +323,7 @@ class La66Radio(link: SerialLink, baud: Int = 9600, val fetchSnr: Boolean = true
 
     private fun handleEvent(ev: La66Parser.Ev) = synchronized(rxLock) {
         val now = MONOTONIC.now()
+        if (ev is La66Parser.Ev.RxStart || ev is La66Parser.Ev.RxData) heard()
         when (ev) {
             is La66Parser.Ev.Banner -> banner[ev.key] = ev.value
             is La66Parser.Ev.RxStart -> { finalize(); pending = Pending(null, null, null, Crypto.nowSeconds(), now + 0.5) }
@@ -383,6 +406,7 @@ class GenericAtRadio(link: SerialLink, val hw: HardwareProfile, baud: Int = hw.b
             var rssi = g("rssi")?.toIntOrNull()
             var snr = g("snr")?.toIntOrNull()
             val hex = g("payload")
+            heard()
             if (hex == null) { meta = Triple(rssi, snr, MONOTONIC.now()); return }     // meta line (e.g. Wio-E5)
             val mt = meta
             if (rssi == null && mt != null && MONOTONIC.now() - mt.third < 2.0) { rssi = mt.first; snr = mt.second }

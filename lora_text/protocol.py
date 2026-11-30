@@ -45,7 +45,7 @@ class AirProfile:
 
 
 # Bytes the radio firmware adds on air, and its payload limit per SF. Defaults
-# are the Dragino LA66 P2P firmware v1.2.4 (1 group byte; 230/123/59 B);
+# are the Dragino LA66 P2P firmware v1.2.4 (1 byte of safety margin in the airtime estimate; 230/123/59 B);
 # set_hardware_limits() changes them for other hardware.
 FIRMWARE_OVERHEAD = 1
 _LIMIT = {5: 230, 6: 230, 7: 230, 8: 230, 9: 123, 10: 59, 11: 59, 12: 59}
@@ -157,7 +157,7 @@ def frame_len_plain(text: str) -> int:
 
 
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-_CALLSIGN = re.compile(r"^([^\s:]{1,16}): ")
+_CALLSIGN = re.compile(r"^([^\s:]{1,21}): ")   # nick (16) or handle nick#TAG (21)
 _TOKENS = re.compile(r"[#@][\w\-]+")
 
 
@@ -189,6 +189,21 @@ class Decoded:
             name = MsgType(self.msg_type).name.lower()
             return f"[{len(self.raw)} B {name}]"
         return f"[{len(self.raw)} B undecoded]"
+
+
+def raw_text(frame: bytes) -> Optional[str]:
+    """Plain text sent by a non-TextCast device without the 0x00 mode byte, or None.
+    Accepted only if the whole packet is valid UTF-8 with no control characters
+    (TextCast's own private frames are random bytes and practically never pass)."""
+    if len(frame) < 2:
+        return None
+    try:
+        text = normalize(frame.decode("utf-8"))
+    except UnicodeDecodeError:
+        return None
+    if any((ord(c) < 0x20 and c != "\n") or 0x7F <= ord(c) <= 0x9F or c == "\ufffd" for c in text):
+        return None
+    return text if text.strip() else None
 
 
 def decode(frame: bytes) -> Decoded:

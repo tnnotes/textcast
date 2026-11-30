@@ -135,7 +135,7 @@ class RadioTest {
 
         tuan.send("public", "xin chào")
         val m1 = lq.poll(5, TimeUnit.SECONDS)!!
-        assertEquals("plain", m1.kind); assertEquals("Tuan", m1.sender); assertEquals("xin chào", m1.text)
+        assertEquals("plain", m1.kind); assertEquals(tuan.handle, m1.sender); assertEquals("xin chào", m1.text)
 
         val share = tuan.keyNewGroup("team")
         assertEquals("team" to "group", lan.keyAdd(share))          // also announces Lan to the group
@@ -205,6 +205,70 @@ class RadioTest {
         assertEquals(null, lq.poll(300, TimeUnit.MILLISECONDS))       // not shown twice
         tuan.stop(); lan.stop()
         Node.RECEIPT_DELAY = 1.0 to 4.0; Node.RECEIPT_WAIT = 30.0
+    }
+
+    @Test fun publicFromOtherDevices() {
+        val dir = tmp()
+        val tuan = Node(File(dir, "keys-Tuan.json"), "Tuan", null, File(dir, "log-Tuan.jsonl"))
+        fun heard(s: ByteArray) = tuan.classify(Packet(s, -80, 7, Crypto.nowSeconds()))
+        val a = heard("heltec: xin chào".toByteArray())
+        assertEquals(listOf("raw", "public", "heltec", "xin chào"), listOf(a.kind, a.channel, a.sender, a.text))
+        val b = heard("just text".toByteArray())
+        assertEquals(listOf("raw", "public", null, "just text"), listOf(b.kind, b.channel, b.sender, b.text))
+        assertTrue(heard("Hello everyone".toByteArray()).kind != "raw")      // looks signed: needs a name
+        assertEquals("Heltec", heard("Heltec: hello".toByteArray()).sender)
+        assertEquals("plain", heard(byteArrayOf(0) + "heltec: hi".toByteArray()).kind)
+        assertEquals(null, Protocol.rawText(byteArrayOf(0x61, 0x62, 1, 0x63)))
+        assertEquals("Abcdefghijklmnop#K7QX",
+            Protocol.decode(byteArrayOf(0) + "Abcdefghijklmnop#K7QX: hi".toByteArray()).callsign)
+        tuan.stop()
+    }
+
+    @Test fun listenBeforeTalk() {
+        val air = Air()
+        val module = FakeLa66(air)
+        val r = La66Radio(module, settle = 0.0, resetWait = 0.3)
+        Protocol.profile.backoffMaxS = 2.0
+        try {
+            r.open()
+            val now = MONOTONIC.now()
+            assertEquals(0.0, r.listenHold(now), 0.0)
+            module.hear(byteArrayOf(0, 0x41))
+            Thread.sleep(300)
+            val h = r.listenHold(now)
+            assertTrue("held $h", h in 0.5..2.5)
+            assertEquals(0.0, r.listenHold(now - LISTEN_MAX_HOLD), 0.0)
+        } finally { Protocol.profile.backoffMaxS = 0.01; r.close() }
+    }
+
+    @Test fun resendWhenBackInRange() {
+        val air = Air()
+        val dir = tmp()
+        Node.RECEIPT_DELAY = 0.05 to 0.1; Node.RECEIPT_WAIT = 0.5
+        Node.AUTO_RESEND_GAP = 0.3; Node.AUTO_RESEND_DELAY = 0.05 to 0.1
+        val tuan = Node(File(dir, "keys-Tuan.json"), "Tuan", null, File(dir, "log-Tuan.jsonl"))
+        val lan = Node(File(dir, "keys-Lan.json"), "Lan", null, File(dir, "log-Lan.jsonl"))
+        val lq = LinkedBlockingQueue<Msg>(); val tu = LinkedBlockingQueue<String>()
+        lan.onMsg = { lq.put(it) }; tuan.onUpdate = { tu.put(it.status ?: "") }
+        val tuanModule = FakeLa66(air)
+        tuan.start(La66Radio(tuanModule, settle = 0.0, resetWait = 0.3))
+        lan.start(La66Radio(FakeLa66(air), settle = 0.0, resetWait = 0.3))
+        tuan.keyAdd(lan.keys.lid()); lan.keyAdd(tuan.keys.lid())
+        tuanModule.muted = true                                         // Lan is out of range
+        val m = tuan.send("@" + lan.handle, "về chưa?")
+        assertEquals("sent", tu.poll(5, TimeUnit.SECONDS))
+        assertEquals("unconfirmed", tu.poll(5, TimeUnit.SECONDS))
+        tuanModule.muted = false
+        Thread.sleep(400)
+        lan.send("public", "mình về rồi")                               // Tuan hears Lan again
+        assertEquals("queued", tu.poll(5, TimeUnit.SECONDS))
+        assertEquals(1, m.tries)
+        assertEquals("về chưa?", generateSequence { lq.poll(5, TimeUnit.SECONDS) }.first { it.kind == "direct" }.text)
+        assertEquals("sent", tu.poll(5, TimeUnit.SECONDS))
+        assertEquals("delivered", tu.poll(5, TimeUnit.SECONDS))
+        tuan.stop(); lan.stop()
+        Node.RECEIPT_DELAY = 1.0 to 4.0; Node.RECEIPT_WAIT = 30.0
+        Node.AUTO_RESEND_GAP = 30.0; Node.AUTO_RESEND_DELAY = 2.0 to 6.0
     }
 
     @Test fun findByNumber() {

@@ -43,10 +43,12 @@ class LoginTests(unittest.TestCase):
         path = new_identity_path("Lan")
         self.assertEqual(path, "keys-Lan.lkey")
         with self.assertRaises(LoginError):
-            login(path, "short", "short")
+            login(path, "abc", "abc")
         with self.assertRaises(LoginError):
             login(path, PW, PW + "x")
         self.assertEqual(login(path, PW, PW), (path, PW))
+        p4 = new_identity_path("Bao")
+        self.assertEqual(login(p4, "a1b2", "a1b2"), (p4, "a1b2"), "4 characters is enough")
         self.assertEqual(new_identity_path("Lab", lab=True), "keys-Lab.json")
         self.assertEqual(login("keys-Lab.json", "", None, lab=True), ("keys-Lab.json", None))
         with self.assertRaises(LoginError):

@@ -39,7 +39,7 @@ A **login panel** opens with three things:
 
 1. **Identity**: pick yours, or "+ New identity" and type a nick (1–16
    characters, no spaces).
-2. **Passphrase**: new identity: choose one, at least 8 characters, typed twice;
+2. **Passphrase**: new identity: choose one, at least 4 characters, typed twice;
    **it cannot be recovered**. "No passphrase (lab only)" creates an unprotected
    identity for bench tests.
 3. **Radio**: leave it on **Automatic**. TextCast uses the LA66 whenever it is
@@ -96,6 +96,9 @@ It works like a phone messenger:
 - **F3, chat info:** the person's number (rename, delete) or the group's invite
   string with a QR code (leave the group).
 - **F8** (or `/resend`) sends a private message again if it was not delivered.
+- **Language:** English or Tiếng Việt, chosen on the login panel or in F2 (or
+  `--lang vi`). The first time, it follows the computer's language. In F2 the
+  change shows fully after a restart.
 - Typed commands: `/add NUMBER /number /resend /lock /radio /log /whoami
   /announce /member HANDLE /contacts /contact add|del /help /quit`.
   On a Mac, F-keys may need `fn`; typed commands always work.
@@ -147,7 +150,10 @@ the web and Android apps) and type it:
 3. Your message shows `✓` when sent, then **`✓✓`** when their device confirms it
    (automatically, within a few seconds). After 30 s without a confirmation it
    shows **`not delivered`**: they may be out of range, off, or haven't added
-   you. **F8** (or `/resend`) sends it again; they won't see it twice.
+   you. TextCast **sends it again by itself as soon as it hears them** (any
+   message from them, in a private chat or in Public): at most 3 times, the
+   next try waiting longer each time (30 s, 1 min, 2 min), for up to a day.
+   **F8** (or `/resend`) sends it again right away. They never see it twice.
 
 On air a private message looks like any other sealed packet: nobody else can
 tell who is talking to whom. A private message carries up to about 92 bytes of
@@ -212,6 +218,60 @@ python3 settings.py reset radio
 python3 chat.py --region EU868 --sf 9     # one session only, not saved
 ```
 
+## Joining the public channel from other devices
+
+The Public channel is not encrypted, so any LoRa radio (a Heltec, a XIAO +
+Wio-SX1262, a RAK module, an Arduino sketch…) can read and write it without
+running TextCast. It needs two things.
+
+**1. The same radio settings** (all of them must match, or nothing is heard):
+
+| Setting | Value |
+|---|---|
+| Frequency | 920.8 MHz |
+| Spreading factor | SF7 |
+| Bandwidth | 125 kHz |
+| Coding rate | 4/5 |
+| Preamble | 8 symbols |
+| Header / CRC | explicit header, CRC on |
+| IQ | normal (not inverted) |
+| Sync word | private: `0x12` (written `0x1424` on the SX126x); the default in RadioLib and the Arduino LoRa library |
+| TX power | 14 dBm |
+
+**2. The same message format:** one byte `0x00`, then the text in UTF-8 as
+`nick: text`.
+
+- `nick` is up to 21 characters with no spaces and no `:`, followed by `: `
+  (colon and space). Without it the message still shows, as from an
+  "unknown device". TextCast apps write the name with its tag, e.g.
+  `Lan#K7QX: hello`, so two people called Lan can be told apart.
+- The whole packet, including the `0x00` byte, is at most **100 bytes**.
+  Vietnamese letters take 2–3 bytes each; use precomposed (NFC) characters.
+- Example: `git: test` is sent as `00 67 69 74 3A 20 74 65 73 74` (10 bytes).
+- A packet without the leading `0x00` is still shown in Public if it is plain
+  readable text, marked "not TextCast" (text starting with the letters H to O
+  needs the `nick: ` in front, because it looks like a signed TextCast frame).
+  Sending the `0x00` is still the right way.
+- When receiving, show packets that start with `0x00` and skip the first byte.
+  Packets starting with any other byte are TextCast private, group or lookup
+  frames: ignore them.
+
+**Be a good neighbour:** at most about one message every 10 s, wait a random
+0–2 s before sending, and stay under 1 % airtime (36 s per hour). Everyone in
+range shares one channel.
+
+Untested RadioLib sketch for an SX1262 board (pins differ per board):
+```cpp
+SX1262 radio = new Module(NSS, DIO1, RST, BUSY);
+radio.begin(920.8, 125.0, 7, 5, 0x12, 14, 8);   // MHz, kHz, SF, CR 4/5, sync, dBm, preamble
+uint8_t pkt[100] = {0x00};
+size_t n = 1 + snprintf((char*)pkt + 1, 99, "%s: %s", "heltec", "hello");
+radio.transmit(pkt, n);
+```
+
+Names in Public are only claims: anyone can type any nick. Private messages
+and groups prove who sent them and cannot be read this way.
+
 ## Radio modules
 
 The Dragino LA66 is the default. RAK3172 and Seeed Wio-E5 profiles are
@@ -248,8 +308,10 @@ Nobody can own a name in a network without a server, so names work like this:
   handle, fingerprint (`K7QX-M2PA-9TRE`) and `lid1:…` string with a QR code.
 - **Be sure it's them:** compare the number or the fingerprint in person or by
   phone.
-- Plain public messages stay `Tuan: hello` (zero extra bytes). `--public-tag`
-  writes `Tuan#K7QX: hello` instead (5 bytes more, still unverified).
+- Public messages carry your name with its tag: `Tuan#K7QX: hello` (5 bytes
+  more than `Tuan: hello`). It is the same handle as in groups and private
+  chats, but in Public it is still only a claim. `--plain-name` (terminal) or
+  Advanced → "Show my name with its tag" (web) writes just `Tuan`.
 
 ## Security: passphrase, lock, unlock
 

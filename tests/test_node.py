@@ -60,7 +60,7 @@ class NodeTests(unittest.TestCase):
         self.assertIn(("team", "sealed", hb, "chào anh"), kinds)
         self.assertTrue(all(m.group and not m.verified for m in self.ma if m.channel == "team"))
         self.assertFalse(any(m.verified for m in self.ma if m.channel == "public"))
-        self.assertIn(("public", "plain", "Lan", "hello all"), kinds)
+        self.assertIn(("public", "plain", hb, "hello all"), kinds)     # name with its tag
         self.assertTrue(all(u.status == "sent" for u in self.ub))
         self.assertIn(("team", "group"), self.a.channels())
 
@@ -86,6 +86,8 @@ class NodeTests(unittest.TestCase):
 
     def test_byte_count(self):
         self.a.key_new_group("team")
+        self.assertEqual(self.a.byte_count("public", "hi"), 1 + len(f"{self.a.handle}: hi"))
+        self.a.public_tag = False
         self.assertEqual(self.a.byte_count("public", "hi"), 1 + len("Tuan: hi"))
         self.assertEqual(self.a.byte_count("team", "hi"), 2 + 7)   # mode+hint+text+tag5
 

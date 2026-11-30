@@ -29,10 +29,10 @@ and push. Browsers that opened TextCast before pick up the new version by
 themselves (the next time it opens after an online visit). Set `VERSION` in
 `web/build.py` for a release.
 
-# The Android app
+## The Android app
 
 
-## Quick route
+### Quick route
 
 1. **Set the version** in `android/app/build.gradle.kts`: `versionName` (shown
    to users, e.g. `0.5.0`) and `versionCode` (a whole number that must

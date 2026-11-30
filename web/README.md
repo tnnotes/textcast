@@ -83,6 +83,9 @@ three chat together:
 - **Private messages to one person** with delivery receipts: press ＋ and type
   their TextCast number (or paste their `lid1:` string). Your message shows
   ✓ → **✓✓** when their device confirms it, or *not delivered · Resend* after 30 s.
+  TextCast also resends it by itself as soon as it hears that person again.
+- **Language:** English or Tiếng Việt (top of the start screen, or ⚙ Settings).
+  It follows the browser's language the first time.
 - Join a group, follow a channel or save a contact by pasting a `ltg2:` /
   `lts3:` / `lid1:` string (＋ → Paste); create groups (＋) and channels
   (⚙ → Advanced) and share their strings (ⓘ in the chat).

@@ -27,7 +27,7 @@ from typing import Optional
 from .crypto import chacha20_xor, derive
 
 MAGIC = b"LTID1"
-MIN_PASSPHRASE = 8
+MIN_PASSPHRASE = 4               # longer is safer: see README "Security"
 
 
 class WrongPassphrase(ValueError):

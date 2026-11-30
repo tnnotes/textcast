@@ -27,7 +27,7 @@ To build the APK yourself, see [RELEASING.md](RELEASING.md).
 ## First start
 
 1. **Identity**: choose "+ New identity", type a nick (1–16 characters, no
-   spaces) and a passphrase (at least 8 characters, typed twice). **A forgotten
+   spaces) and a passphrase (at least 4 characters, typed twice). **A forgotten
    passphrase cannot be recovered.**
 2. **Radio module**: pick the USB device if it is plugged in, or
    **Connect later (plug it in anytime)**.
@@ -72,7 +72,11 @@ usable for everyone.
    within range).
 3. *Found Lan nearby* → choose the name to save → **Add and chat**.
 4. They add you the same way. Private messages now get ✓✓ when they arrive;
-   *not delivered · tap to resend* after 30 s without a confirmation.
+   *not delivered · tap to resend* after 30 s without a confirmation; TextCast
+   also resends it by itself as soon as it hears them again.
+
+**Language:** English or Tiếng Việt: 🌐 at the top of the login screen, or
+⋮ → *Language*. "Use the phone's language" follows the phone.
 
 A wrong digit is caught before anything is sent. If two devices answer for one
 number, TextCast warns and adds no one. **+ → More…** has the other ways:

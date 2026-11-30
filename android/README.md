@@ -65,8 +65,12 @@ GitHub version of the project.
 devices who has it, then *Add and chat*. Both of you add each other.
 (*More…* pastes an identity string or a group invite, or starts a group.)
 Your message shows ✓, then **✓✓** when their device confirms it, or *not
-delivered · tap to resend* after 30 s. The notification for a private message
+delivered · tap to resend* after 30 s; TextCast also resends it by itself as
+soon as it hears that person again. The notification for a private message
 says who wrote, not what.
+
+**Language:** English or Tiếng Việt: 🌐 at the top of the login screen, or
+⋮ → *Language*. "Use the phone's language" follows the phone.
 
 **No module yet?** Choose *Connect later* on the login screen. Plug the
 module in whenever you want to send: TextCast connects by itself (tap the bar

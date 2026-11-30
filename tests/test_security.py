@@ -44,7 +44,7 @@ class KeyringProtection(unittest.TestCase):
         with self.assertRaises(Exception):
             Keyring(self.p, me="Tuan")
         with self.assertRaises(ValueError):
-            Keyring(self.p, me="Tuan", passphrase="short")
+            Keyring(self.p, me="Tuan", passphrase="abc")
 
     def test_wipe_and_unlock(self):
         k = Keyring(self.p, me="Tuan", passphrase=PW)

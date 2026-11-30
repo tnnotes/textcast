@@ -55,7 +55,7 @@ class HardwareProfile:
     rx: list[str] = field(default_factory=list)         # receive regexes (see above)
     hex_upper: bool = True
     max_payload: dict = field(default_factory=dict)     # {"7": 230, ...} or {"*": 255}
-    firmware_overhead: int = 0       # bytes the firmware adds on air
+    firmware_overhead: int = 0       # extra bytes counted in the airtime estimate
     sync_word: bool = True           # can be set to the private LoRa sync word
     verified: bool = False           # tested on real hardware with TextCast
     notes: str = ""

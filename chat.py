@@ -45,6 +45,8 @@ except ImportError:
 from lora_text.node import SENSITIVE, KeyError_, Msg, Node, PayloadTooLong, WrongPassphrase
 from lora_text.numbers import NumberError, format_number
 from lora_text import config as CFG
+from lora_text import i18n
+from lora_text.i18n import tr
 from lora_text import hardware as HW
 from lora_text.atradio import make_factory
 from lora_text.la66 import list_ports
@@ -62,13 +64,14 @@ KIND_STYLE = {
     "locked": ("", "grey50"),
     "undecoded": ("", "grey50"),
     "pending": ("", "grey50"),
+    "raw": ("", "white"),
 }
 TYPE_ICON = {"all": "◎", "public": "◎", "direct": "●", "group": "◆", "own": "▲", "follow": "▼",
              "other": "·"}
 CHAT_TYPES = ("public", "direct", "group", "own", "follow")      # shown in the chat list
 TYPE_COLOR = {"all": "white", "public": "yellow", "direct": "medium_purple1", "group": "magenta",
               "own": "dodger_blue2", "follow": "green", "other": "grey50"}
-CHANNEL_DESC = {"all": "everything you receive", "public": "everyone nearby can read",
+CHANNEL_DESC = {"all": "everything you receive", "public": "everyone nearby can read",   # tr() when shown
                 "direct": "🔒 private", "group": "🔒 group · members only",
                 "own": "your channel · followers read", "follow": "channel · read-only",
                 "other": "packets you cannot decode"}
@@ -131,7 +134,7 @@ def _name(t: Text, name: str, style: str, mark: str = "", mark_style: str = "") 
 
 STATUS_TEXT = {"queued": ("🕓", "yellow"), "sent": ("✓", "green"), "delivered": ("✓✓", "bold green"),
                "unconfirmed": ("✓ not delivered · F8 resends", "bold yellow"),
-               "failed": ("! not sent", "bold red")}
+               "failed": ("! not sent", "bold red")}         # tr() when shown
 
 
 def render(m: Msg, ctype: str) -> Text:
@@ -145,18 +148,21 @@ def render(m: Msg, ctype: str) -> Text:
         t.append(m.text, style="bold")
         t.append(f"  {hhmm} ", style="grey50")
         mark, style = STATUS_TEXT.get(m.status or "queued", ("", ""))
+        mark = tr(mark)
         if m.status == "failed" and m.kind == "direct":
-            mark += " · F8 resends"
+            mark += tr(" · F8 resends")
         t.append(mark, style=style)
         return t
     t = Text()
     tag, color = KIND_STYLE.get(m.kind, ("", "white"))
     dim = m.kind in ("locked", "undecoded", "pending", "unverified")
     if ctype in ("public", "group", "all", "other"):
-        name = m.sender or "?"
+        name = m.sender or (tr("unknown device") if m.kind == "raw" else "?")
         t.append(name, style="grey62" if dim else f"bold {color}")
         if m.verified and not m.group and m.kind != "direct":
             t.append(" ✓", style="bold green")
+        if m.kind == "raw":
+            t.append(" · " + tr("not TextCast"), style="grey50")
         t.append(": ")
     elif m.verified and m.kind in ("signed", "sealed"):
         t.append("✓ ", style="bold green")
@@ -169,8 +175,8 @@ def render_log(m: Msg, title=lambda c: c) -> Text:
     """A line of the radio log: every packet, with where it went and the signal."""
     t = Text()
     t.append(time.strftime("%d %b %H:%M  ", time.localtime(m.ts)), style="grey50")
-    t.append("sent  " if m.direction == "tx" else "heard ", style="dodger_blue2" if m.direction == "tx" else "green")
-    where = {"other": "not for you", "public": "public"}.get(m.channel, title(m.channel) if m.channel else "?")
+    t.append(tr("sent  " if m.direction == "tx" else "heard "), style="dodger_blue2" if m.direction == "tx" else "green")
+    where = {"other": tr("not for you"), "public": tr("public")}.get(m.channel, title(m.channel) if m.channel else "?")
     t.append(f"{m.kind:<10} {where[:14]:<14} ", style="grey62")
     if m.direction == "rx" and m.rssi is not None:
         t.append(f"{m.rssi:>4} dBm" + (f" {m.snr:>3} dB " if m.snr is not None else "        "), style="grey62")
@@ -199,8 +205,8 @@ class InfoScreen(ModalScreen):
             yield Static(body, id="dialog-body")
             with Horizontal(classes="buttons"):
                 if self.copy:
-                    yield Button("Copy", id="copy")
-                yield Button("Close", id="close", variant="primary")
+                    yield Button(tr("Copy"), id="copy")
+                yield Button(tr("Close"), id="close", variant="primary")
 
     def on_mount(self) -> None:
         self.query_one(".dialog").border_title = escape(self.title_text)
@@ -209,8 +215,8 @@ class InfoScreen(ModalScreen):
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "copy" and self.copy:
             ok = copy_to_clipboard(self.app, self.copy)
-            self.app._notify("Copied. Share strings contain a secret - give them only to the "
-                             "right people." if ok else "Copy failed - select the text instead.")
+            self.app._notify(tr("Copied. Share strings contain a secret - give them only to the right people."
+                                if ok else "Copy failed - select the text instead."))
         else:
             self.dismiss(None)
 
@@ -345,17 +351,17 @@ class UnlockScreen(ModalScreen):
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog narrow"):
             yield Static(Text(self.node.handle or self.node.nick or "identity", style="bold"))
-            yield Static(Text("Public messages keep arriving. Private messages are stored "
-                              "encrypted and appear when you unlock.", style="grey58"),
+            yield Static(Text(tr("Public messages keep arriving. Private messages are stored "
+                                 "encrypted and appear when you unlock."), style="grey58"),
                          classes="hint")
-            yield Input(placeholder="passphrase", password=True, id="pw")
+            yield Input(placeholder=tr("passphrase"), password=True, id="pw")
             yield Static("", id="pw-error", classes="error")
             with Horizontal(classes="buttons"):
-                yield Button("Quit", id="quit", variant="error")
-                yield Button("Unlock", id="unlock", variant="primary")
+                yield Button(tr("Quit"), id="quit", variant="error")
+                yield Button(tr("Unlock"), id="unlock", variant="primary")
 
     def on_mount(self) -> None:
-        self.query_one(".dialog").border_title = "🔒 Locked"
+        self.query_one(".dialog").border_title = tr("🔒 Locked")
         self.query_one("#pw", Input).focus()
 
     def _try(self) -> None:
@@ -364,7 +370,7 @@ class UnlockScreen(ModalScreen):
             self.node.unlock(inp.value)
         except (WrongPassphrase, KeyError_) as e:
             inp.value = ""
-            self.query_one("#pw-error", Static).update(Text(str(e), style="red"))
+            self.query_one("#pw-error", Static).update(Text(tr(str(e)), style="red"))
             return
         self.dismiss(True)
 
@@ -389,30 +395,30 @@ class NewChatScreen(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(classes="dialog"):
-            yield Label("Their TextCast number", classes="field-label first")
+            yield Label(tr("Their TextCast number"), classes="field-label first")
             with Horizontal(classes="row"):
-                yield Input(placeholder="e.g. 512 384 9076", id="num")
-                yield Button("Find", id="find", variant="primary")
+                yield Input(placeholder=tr("e.g. 512 384 9076"), id="num")
+                yield Button(tr("Find"), id="find", variant="primary")
             yield Static("", id="status", classes="error")
             with Vertical(id="found"):
-                yield Label("Save as", classes="field-label")
+                yield Label(tr("Save as"), classes="field-label")
                 yield Input(id="name")
                 with Horizontal(classes="buttons"):
-                    yield Button("Add and chat", id="add", variant="success")
-            yield Label("Or paste an identity string or a group invite", classes="section-title")
+                    yield Button(tr("Add and chat"), id="add", variant="success")
+            yield Label(tr("Or paste an identity string or a group invite"), classes="section-title")
             with Horizontal(classes="row"):
                 yield Input(placeholder="lid1:…  ltg2:…  lts3:…", id="paste")
-                yield Button("Add", id="paste-add")
-            yield Label("Or start a group", classes="section-title")
+                yield Button(tr("Add"), id="paste-add")
+            yield Label(tr("Or start a group"), classes="section-title")
             with Horizontal(classes="row"):
-                yield Input(placeholder="group name", id="group")
-                yield Button("Create", id="group-new")
+                yield Input(placeholder=tr("group name"), id="group")
+                yield Button(tr("Create"), id="group-new")
             yield Static("", id="result")
             with Horizontal(classes="buttons"):
-                yield Button("Close", id="close")
+                yield Button(tr("Close"), id="close")
 
     def on_mount(self) -> None:
-        self.query_one(".dialog").border_title = "New chat"
+        self.query_one(".dialog").border_title = tr("New chat")
         self.query_one("#found").display = False
         self.query_one("#num", Input).focus()
 
@@ -428,19 +434,19 @@ class NewChatScreen(ModalScreen):
         if r.get("number") != self.number:
             return
         if r["status"] == "found":
-            self._status(f"Found {r['nick']} nearby.", "bold green")
+            self._status(tr("Found {0} nearby.", r["nick"]), "bold green")
             self.query_one("#found").display = True
             name = self.query_one("#name", Input)
             name.value = r["nick"]
             name.focus()
         elif r["status"] == "conflict":
             self.number = None
-            self._status(f"⚠ Two different devices answered for this number ({r['nick']}). Someone may "
-                         "be pretending: add the person with their identity string instead.", "bold red")
+            self._status(tr("⚠ Two different devices answered for this number ({0}). Someone may "
+                            "be pretending: add the person with their identity string instead.", r["nick"]), "bold red")
         else:
             self.number = None
-            self._status(f"Nobody answered for {format_number(r['number'])}. Check the number; they need "
-                         "TextCast running with the radio plugged in, within range.", "yellow")
+            self._status(tr("Nobody answered for {0}. Check the number; they need "
+                            "TextCast running with the radio plugged in, within range.", format_number(r["number"])), "yellow")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         bid = event.button.id
@@ -455,7 +461,7 @@ class NewChatScreen(ModalScreen):
                     self.dismiss(r["channel"])
                     return
                 self.number = r["number"]
-                self._status(f"Looking for {format_number(r['number'])} nearby… (up to 10 s)")
+                self._status(tr("Looking for {0} nearby… (up to 10 s)", format_number(r["number"])))
             elif bid == "add":
                 ch = self.node.add_found(self.number, self.query_one("#name", Input).value.strip() or None)
                 self.dismiss(ch)
@@ -468,11 +474,11 @@ class NewChatScreen(ModalScreen):
                 share = self.node.key_new_group(name)
                 copied = copy_to_clipboard(self.app, share)
                 self.query_one("#result", Static).update(Text.assemble(
-                    (f"Group '{name}' created. Send this invite to the members"
-                     + (" (copied)" if copied else "") + ":\n", "green"), (share, "bold")))
+                    (tr("Group '{0}' created. Send this invite to the members", name)
+                     + (tr(" (copied)") if copied else "") + ":\n", "green"), (share, "bold")))
                 self.app.refresh_chats(name)
         except (KeyError_, NumberError, ValueError) as e:
-            self._status(str(e), "red")
+            self._status(tr(str(e)), "red")
 
     def action_dismiss_screen(self) -> None:
         self.dismiss(None)
@@ -493,21 +499,23 @@ class ChatInfoScreen(ModalScreen):
             c = next((x for x in self.node.keys.contact_info() if "@" + x["handle"] == self.channel), None)
             body.append(f"{self.node.channel_title(self.channel)}\n", style="bold")
             if c:
-                body.append(f"TextCast number  {format_number(c['number'])}\n", style="bold")
-                body.append("✓ added with their identity string\n" if c["verified"] else
-                            "Added by number. To be sure it's really them, check the number with them.\n",
+                body.append(tr("TextCast number  {0}", format_number(c["number"])) + "\n", style="bold")
+                body.append(tr("✓ added with their identity string" if c["verified"] else
+                               "Added by number. To be sure it's really them, check the number with them.") + "\n",
                             style="green" if c["verified"] else "yellow")
-            body.append(f"Name on the radio: {self.channel[1:]}\n", style="grey58")
+            body.append(tr("Name on the radio: {0}", self.channel[1:]) + "\n", style="grey58")
         elif t == "public":
-            body.append("Everyone within radio range reads the Public chat. Don't write anything private "
-                        "here: use a private chat (Ctrl+N and their number).\n")
-            body.append(f"You appear as {self.node.callsign}.", style="grey58")
+            body.append(tr("Everyone within radio range reads the Public chat. Don't write anything private "
+                           "here: use a private chat (Ctrl+N and their number).") + "\n")
+            body.append(tr("You appear as {0}.", self.node.callsign) + "\n", style="grey58")
+            body.append(tr("Other LoRa devices can join Public too, without TextCast: same radio settings, "
+                           "and the text sent as 0x00 + \"nick: text\"."), style="grey58")
         else:
             body.append(f"{self.channel}\n", style="bold")
             if t != "follow":
                 share = self.node.key_share(self.channel)
-                body.append("Invite people with this string (it holds the key - share it only with them):\n\n"
-                            if t == "group" else "Followers need this string:\n\n", style="grey58")
+                body.append(tr("Invite people with this string (it holds the key - share it only with them):"
+                               if t == "group" else "Followers need this string:") + "\n\n", style="grey58")
                 body.append(share + "\n\n", style="bold")
                 q = qr_text(share)
                 if q:
@@ -516,22 +524,22 @@ class ChatInfoScreen(ModalScreen):
         with VerticalScroll(classes="dialog"):
             yield Static(body)
             if t == "direct":
-                yield Label("Name", classes="field-label")
+                yield Label(tr("Name"), classes="field-label")
                 yield Input(value=self.node.channel_title(self.channel), id="rename")
             yield Static("", id="result")
             with Horizontal(classes="buttons"):
                 if share:
-                    yield Button("Copy", id="copy")
+                    yield Button(tr("Copy"), id="copy")
                 if t != "public":
-                    yield Button({"direct": "Delete contact", "group": "Leave group", "own": "Delete channel",
-                                  "follow": "Unfollow"}[t], id="delete", variant="error")
+                    yield Button(tr({"direct": "Delete contact", "group": "Leave group", "own": "Delete channel",
+                                     "follow": "Unfollow"}[t]), id="delete", variant="error")
                 if t == "direct":
-                    yield Button("Save name", id="save")
-                yield Button("Close", id="close", variant="primary")
+                    yield Button(tr("Save name"), id="save")
+                yield Button(tr("Close"), id="close", variant="primary")
 
     def on_mount(self) -> None:
-        self.query_one(".dialog").border_title = {"direct": "Contact", "public": "Public", "group": "Group"}.get(
-            self.ctype, "Channel")
+        self.query_one(".dialog").border_title = tr({"direct": "Contact", "public": "Public", "group": "Group"}.get(
+            self.ctype, "Channel"))
         self.armed = False
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
@@ -542,7 +550,7 @@ class ChatInfoScreen(ModalScreen):
         try:
             if bid == "copy":
                 ok = copy_to_clipboard(self.app, self.share)
-                self.query_one("#result", Static).update(Text("Copied." if ok else "Copy failed - select the text.",
+                self.query_one("#result", Static).update(Text(tr("Copied." if ok else "Copy failed - select the text."),
                                                               style="green" if ok else "red"))
             elif bid == "save":
                 self.node.keys.rename_contact(self.channel[1:], self.query_one("#rename", Input).value)
@@ -550,7 +558,7 @@ class ChatInfoScreen(ModalScreen):
             elif bid == "delete":
                 if not self.armed:
                     self.armed = True
-                    event.button.label = "Sure? Press again"
+                    event.button.label = tr("Sure? Press again")
                     return
                 if self.ctype == "direct":
                     self.node.contact_del(self.channel[1:])
@@ -560,7 +568,7 @@ class ChatInfoScreen(ModalScreen):
             else:
                 self.dismiss(None)
         except KeyError_ as e:
-            self.query_one("#result", Static).update(Text(str(e), style="red"))
+            self.query_one("#result", Static).update(Text(tr(str(e)), style="red"))
 
     def action_dismiss_screen(self) -> None:
         self.dismiss(None)
@@ -579,39 +587,50 @@ class SettingsScreen(ModalScreen):
         body = Text()
         body.append(f"{n.nick}\n", style="bold")
         if not n.locked:
-            body.append("Your TextCast number  ", style="grey58")
+            body.append(tr("Your TextCast number  "), style="grey58")
             body.append(format_number(n.number) + "\n", style="bold green")
-            body.append("People nearby can add you with it (Ctrl+N on their side).", style="grey58")
+            body.append(tr("People nearby can add you with it (Ctrl+N on their side)."), style="grey58")
         with VerticalScroll(classes="dialog"):
             yield Static(body)
-            yield Checkbox("Let people find me by my number", value=n.keys.findable, id="findable",
+            yield Checkbox(tr("Let people find me by my number"), value=n.keys.findable, id="findable",
                            disabled=n.locked)
+            yield Label(tr("Language"), classes="field-label")
+            yield Select([(v, k) for k, v in i18n.LANGS.items()], value=i18n.lang(), allow_blank=False,
+                         id="lang")
             yield Static("", id="result")
             with Horizontal(classes="buttons"):
-                yield Button("Copy number", id="copy")
-                yield Button("My identity string", id="whoami")
+                yield Button(tr("Copy number"), id="copy")
+                yield Button(tr("My identity string"), id="whoami")
             with Horizontal(classes="buttons"):
-                yield Button("Radio settings", id="radio")
-                yield Button("Radio log", id="log")
-                yield Button("Groups & channels", id="keys")
+                yield Button(tr("Radio settings"), id="radio")
+                yield Button(tr("Radio log"), id="log")
+                yield Button(tr("Groups & channels"), id="keys")
             with Horizontal(classes="buttons"):
                 if n.protected:
-                    yield Button("Lock", id="lock", variant="warning")
-                yield Button("Close", id="close", variant="primary")
+                    yield Button(tr("Lock"), id="lock", variant="warning")
+                yield Button(tr("Close"), id="close", variant="primary")
 
     def on_mount(self) -> None:
-        self.query_one(".dialog").border_title = "Settings"
+        self.query_one(".dialog").border_title = tr("Settings")
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id == "lang" and isinstance(event.value, str) and event.value != i18n.lang():
+            i18n.set_lang(event.value)
+            self.app.save_lang(event.value)
+            self.query_one("#result", Static).update(Text(
+                tr("Language: {0}. Restart TextCast to show everything in it.", i18n.LANGS[event.value]),
+                style="green"))
 
     def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
         try:
             self.node.set_findable(event.value)
         except KeyError_ as e:
-            self.query_one("#result", Static).update(Text(str(e), style="red"))
+            self.query_one("#result", Static).update(Text(tr(str(e)), style="red"))
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "copy":
             ok = copy_to_clipboard(self.app, format_number(self.node.number))
-            self.query_one("#result", Static).update(Text("Copied." if ok else "Copy failed.",
+            self.query_one("#result", Static).update(Text(tr("Copied." if ok else "Copy failed."),
                                                           style="green" if ok else "red"))
             return
         self.dismiss(None if event.button.id == "close" else event.button.id)
@@ -640,14 +659,14 @@ class LoginScreen(Screen):
     @staticmethod
     def _port_options() -> list[tuple[str, str]]:
         opts = [(f"{dev}   {desc}".rstrip(), dev) for dev, desc in list_ports()]
-        return ([("Automatic - use the radio when it is plugged in", AUTO_PORT)] + opts
-                + [("Other port… (type it)", OTHER_PORT)])
+        return ([(tr("Automatic - use the radio when it is plugged in"), AUTO_PORT)] + opts
+                + [(tr("Other port… (type it)"), OTHER_PORT)])
 
     def compose(self) -> ComposeResult:
         ui = self.args.cfg.get("ui", {}) if getattr(self.args, "cfg", None) else {}
-        opts = [(f"{d['nick'] or '(no nick)'}" + ("" if d["protected"] else "   (no passphrase)"),
+        opts = [(f"{d['nick'] or tr('(no nick)')}" + ("" if d["protected"] else tr("   (no passphrase)")),
                  d["path"]) for d in self.idents]
-        opts.append(("+ New identity", NEW_IDENTITY))
+        opts.append((tr("+ New identity"), NEW_IDENTITY))
         want = (self.args.nick or ui.get("nick") or "").lower()
         default = next((d["path"] for d in self.idents if (d["nick"] or "").lower() == want),
                        self.idents[0]["path"] if self.idents and not self.args.nick
@@ -665,25 +684,27 @@ class LoginScreen(Screen):
         else:                                   # nothing chosen, or not plugged in now: automatic
             port_kw, manual = {"value": AUTO_PORT}, ""
         with VerticalScroll(classes="dialog narrow", id="login"):
-            yield Label("Identity", classes="field-label first")
+            yield Select([(v, k) for k, v in i18n.LANGS.items()], value=i18n.lang(), allow_blank=False,
+                         id="lang")
+            yield Label(tr("Identity"), classes="field-label first")
             yield Select(opts, value=default, allow_blank=False, id="ident")
-            yield Input(placeholder="nick (1-16 characters, no spaces)",
+            yield Input(placeholder=tr("nick (1-16 characters, no spaces)"),
                         value=self.args.nick or "", id="nick")
-            yield Label("Passphrase", classes="field-label", id="pw-label")
-            yield Input(placeholder="passphrase", password=True, id="pw")
-            yield Input(placeholder="repeat the passphrase", password=True, id="pw2")
-            yield Checkbox("No passphrase (lab only)", id="lab")
-            yield Label("Radio (you can plug it in later)", classes="field-label")
+            yield Label(tr("Passphrase"), classes="field-label", id="pw-label")
+            yield Input(placeholder=tr("passphrase"), password=True, id="pw")
+            yield Input(placeholder=tr("repeat the passphrase"), password=True, id="pw2")
+            yield Checkbox(tr("No passphrase (lab only)"), id="lab")
+            yield Label(tr("Radio (you can plug it in later)"), classes="field-label")
             with Horizontal(id="port-row"):
-                yield Select(ports, prompt="select the port", id="port", **port_kw)
+                yield Select(ports, prompt=tr("select the port"), id="port", **port_kw)
                 yield Button("↻", id="refresh")
-            yield Input(placeholder="e.g. /dev/cu.usbserial-0001 or COM5", value=manual,
+            yield Input(placeholder=tr("e.g. /dev/cu.usbserial-0001 or COM5"), value=manual,
                         id="port-manual")
-            yield Static(Text(self.error, style="red"), id="login-error", classes="error")
+            yield Static(Text(tr(self.error), style="red"), id="login-error", classes="error")
             with Horizontal(classes="buttons"):
-                yield Button("Settings", id="radio")
-                yield Button("Quit", id="quit", variant="error")
-                yield Button("Start", id="start", variant="primary")
+                yield Button(tr("Settings"), id="radio")
+                yield Button(tr("Quit"), id="quit", variant="error")
+                yield Button(tr("Start"), id="start", variant="primary")
 
     def on_mount(self) -> None:
         self.query_one("#login").border_title = "TextCast"
@@ -706,13 +727,13 @@ class LoginScreen(Screen):
         self.query_one("#pw-label", Label).display = not lab
         pw2.display = (new and not lab) or old_plain
         if old_plain:
-            pw.placeholder = "set a passphrase to protect it (optional)"
-            pw2.placeholder = "repeat it"
+            pw.placeholder = tr("set a passphrase to protect it (optional)")
+            pw2.placeholder = tr("repeat it")
         elif new:
-            pw.placeholder = "choose a passphrase (8+ characters, cannot be recovered)"
-            pw2.placeholder = "repeat it"
+            pw.placeholder = tr("choose a passphrase (4+ characters, cannot be recovered)")
+            pw2.placeholder = tr("repeat it")
         else:
-            pw.placeholder = "passphrase"
+            pw.placeholder = tr("passphrase")
         (nick if new and not nick.value else pw).focus()
 
     def _update_port(self) -> None:
@@ -720,6 +741,12 @@ class LoginScreen(Screen):
         self.query_one("#port-manual", Input).display = v == OTHER_PORT
 
     def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id == "lang":
+            if isinstance(event.value, str) and event.value != i18n.lang():
+                i18n.set_lang(event.value)
+                self.app.save_lang(event.value)
+                self.dismiss({"relang": True})       # shown again in the new language
+            return
         if event.select.id == "ident":
             self._update_fields()
         elif event.select.id == "port":
@@ -762,12 +789,12 @@ class LoginScreen(Screen):
             else:
                 path = ident
                 nick = next((d["nick"] for d in self.idents if d["path"] == ident), None)
-            self._fail("checking…")
+            self._fail(tr("checking…"))
             path, passphrase = login(path, "" if lab else pw, pw2, lab)
         except LoginError as e:
             self.query_one("#pw", Input).value = ""
             self.query_one("#pw2", Input).value = ""
-            self._fail(str(e))
+            self._fail(tr(str(e)))
             return
         sel = self.query_one("#port", Select).value
         port = (self.query_one("#port-manual", Input).value.strip() if sel == OTHER_PORT
@@ -806,52 +833,52 @@ class RadioScreen(ModalScreen):
         f = self.fields
         regions = [(f"{name}   {pr['note'].split('.')[0][:52]}", name)
                    for name, pr in PRESETS.items()]
-        regions.append(("custom   set every value yourself", "custom"))
+        regions.append((tr("custom   set every value yourself"), "custom"))
         bws = [(f"{k:g} kHz", k) for k in sorted(BW_KHZ, reverse=True)]
         dwell = "" if f["max_dwell_ms"] == "none" else f"{f['max_dwell_ms']:g}"
         duty = "" if f["duty_cycle"] == "none" else f"{f['duty_cycle'] * 100:g}"
         with VerticalScroll(classes="dialog wide", id="radio-dialog"):
             if self.status:
                 yield Static(Text(self.status, style="grey58"), classes="hint")
-            yield Label("Module", classes="section-title")
+            yield Label(tr("Module"), classes="section-title")
             hw_opts = [(f"{name}   {desc}", name) for name, desc in HW.available()
                        if not desc.startswith("invalid")]
             hw_names = [n for _, n in hw_opts]
-            yield self._row("Radio module", Select(
+            yield self._row(tr("Radio module"), Select(
                 hw_opts, value=self.hw_id if self.hw_id in hw_names else HW.DEFAULT_HARDWARE,
                 allow_blank=False, id="r-hw"))
             yield Static("", id="r-hw-hint", classes="hint")
-            yield Label("Preset", classes="section-title")
-            yield self._row("Region", Select(regions, value=f["region"], allow_blank=False,
+            yield Label(tr("Preset"), classes="section-title")
+            yield self._row(tr("Region"), Select(regions, value=f["region"], allow_blank=False,
                                              id="r-region"))
-            yield Label("Radio", classes="section-title")
-            yield self._row("Frequency", Input(f"{f['freq_mhz']:.3f}", id="r-freq"), "MHz")
-            yield self._row("Spreading factor", Select([(f"SF{n}", n) for n in range(5, 13)],
+            yield Label(tr("Radio"), classes="section-title")
+            yield self._row(tr("Frequency"), Input(f"{f['freq_mhz']:.3f}", id="r-freq"), "MHz")
+            yield self._row(tr("Spreading factor"), Select([(f"SF{n}", n) for n in range(5, 13)],
                                                        value=f["sf"], allow_blank=False, id="r-sf"))
-            yield self._row("Bandwidth", Select(bws, value=round(f["bw_khz"], 2),
+            yield self._row(tr("Bandwidth"), Select(bws, value=round(f["bw_khz"], 2),
                                                 allow_blank=False, id="r-bw"))
-            yield self._row("Coding rate", Select([(f"4/{n + 4}", n) for n in range(1, 5)],
+            yield self._row(tr("Coding rate"), Select([(f"4/{n + 4}", n) for n in range(1, 5)],
                                                   value=f["cr"], allow_blank=False, id="r-cr"))
-            yield self._row("TX power", Input(str(f["power_dbm"]), id="r-power"), "dBm")
-            yield self._row("Preamble", Input(str(f["preamble"]), id="r-preamble"), "symbols")
-            yield Label("Limits", classes="section-title")
-            yield self._row("Dwell limit", Input(dwell, placeholder="empty = no limit",
-                                                 id="r-dwell"), "ms")
-            yield self._row("Duty cycle", Input(duty, placeholder="empty = no limit",
-                                                id="r-duty"), "%")
-            yield Label("Message log", classes="section-title")
-            yield self._row("Keep messages", Input(str(self.log_cfg.get("max_rows", 0)),
-                                                   placeholder="0 = all", id="r-rows"), "newest")
-            yield self._row("Keep days", Input(f"{self.log_cfg.get('max_days', 0):g}",
-                                               placeholder="0 = forever", id="r-days"), "days")
+            yield self._row(tr("TX power"), Input(str(f["power_dbm"]), id="r-power"), "dBm")
+            yield self._row(tr("Preamble"), Input(str(f["preamble"]), id="r-preamble"), tr("symbols"))
+            yield Label(tr("Limits"), classes="section-title")
+            yield self._row(tr("Dwell limit"), Input(dwell, placeholder=tr("empty = no limit"),
+                                                     id="r-dwell"), "ms")
+            yield self._row(tr("Duty cycle"), Input(duty, placeholder=tr("empty = no limit"),
+                                                    id="r-duty"), "%")
+            yield Label(tr("Message log"), classes="section-title")
+            yield self._row(tr("Keep messages"), Input(str(self.log_cfg.get("max_rows", 0)),
+                                                       placeholder=tr("0 = all"), id="r-rows"), tr("newest"))
+            yield self._row(tr("Keep days"), Input(f"{self.log_cfg.get('max_days', 0):g}",
+                                                   placeholder=tr("0 = forever"), id="r-days"), tr("days"))
             yield Static("", id="radio-preview")
-            yield Static(Text("Every node must use the same radio settings. Presets are starting "
-                              "points, not legal advice: check your local rules and use the LA66 "
-                              "variant for your band.", style="grey50"), classes="hint")
+            yield Static(Text(tr("Every node must use the same radio settings. Presets are starting "
+                                 "points, not legal advice: check your local rules and use the LA66 "
+                                 "variant for your band."), style="grey50"), classes="hint")
             with Horizontal(classes="buttons"):
-                yield Button("Reset to preset", id="preset")
-                yield Button("Cancel", id="cancel")
-                yield Button("Apply", id="apply", variant="primary")
+                yield Button(tr("Reset to preset"), id="preset")
+                yield Button(tr("Cancel"), id="cancel")
+                yield Button(tr("Apply"), id="apply", variant="primary")
 
     def _selected_hw(self):
         v = self.query_one("#r-hw", Select).value
@@ -864,9 +891,9 @@ class RadioScreen(ModalScreen):
         hw = self._selected_hw()
         set_hardware_limits(hw.max_payload or {"*": 255}, hw.firmware_overhead)  # preview
         text = hw.description + (". " if hw.description else "")
-        text += ("Tested with TextCast." if hw.verified else "Untested with TextCast. " + hw.notes)
+        text += (tr("Tested with TextCast.") if hw.verified else tr("Untested with TextCast. ") + hw.notes)
         if self.connected and hw.name != self._orig_hw.name:
-            text += "  A module change takes effect at the next start."
+            text += tr("  A module change takes effect at the next start.")
         self.query_one("#r-hw-hint", Static).update(
             Text(text, style="grey58" if hw.verified else "yellow"))
 
@@ -876,8 +903,8 @@ class RadioScreen(ModalScreen):
 
     def on_mount(self) -> None:
         self._update_hw()
-        self.query_one("#radio-dialog").border_title = "Radio settings"
-        self.query_one("#radio-preview").border_title = "Result"
+        self.query_one("#radio-dialog").border_title = tr("Radio settings")
+        self.query_one("#radio-preview").border_title = tr("Result")
         self._preview()
 
     def _collect(self) -> tuple[dict, dict]:
@@ -912,7 +939,7 @@ class RadioScreen(ModalScreen):
                 (CFG.log_limits_text(log), "grey58")))
             ok = True
         except CFG.ConfigError as e:
-            preview.update(Text(str(e), style="red"))
+            preview.update(Text(tr(str(e)), style="red"))
             ok = False
         self.query_one("#apply", Button).disabled = not ok
         return ok
@@ -987,10 +1014,10 @@ class ChatItem(ListItem):
             t.append(f" {unread} ", style="bold black on yellow")
         t.append("\n  ")
         if last is None:
-            prev = {"public": "everyone nearby", "direct": "private chat", "group": "group",
-                    "own": "your channel", "follow": "channel"}.get(self.ctype, "")
+            prev = tr({"public": "everyone nearby", "direct": "private chat", "group": "group",
+                       "own": "your channel", "follow": "channel"}.get(self.ctype, ""))
         elif last.direction == "tx":
-            prev = ("✓✓ " if last.status == "delivered" else "You: ") + last.text
+            prev = ("✓✓ " if last.status == "delivered" else tr("You: ")) + last.text
         elif self.ctype in ("public", "group") and last.sender:
             prev = f"{last.sender}: {last.text}"
         else:
@@ -1016,7 +1043,7 @@ HELP = """[b]Chats[/b]
 [b]Ticks[/b]
   🕓 waiting to send    ✓ sent by your radio    ✓✓ delivered (private chats)
   "not delivered": no confirmation within 30 s (out of range, or they haven't
-  added you) - F8 sends it again.
+  added you). TextCast sends it again by itself when it hears them; F8 now.
 
 [b]The radio[/b]
   The top bar shows it. If you unplug the LA66, plug it back in: TextCast
@@ -1093,7 +1120,7 @@ class RadioApp(App):
                      border-title-color: $success; }
     """
     BINDINGS = [
-        Binding("ctrl+n", "new_chat", "New chat", priority=True),
+        Binding("ctrl+n", "new_chat", "New chat", priority=True),       # see app_class() for Vietnamese
         Binding("f2", "settings", "Settings", priority=True),
         Binding("f3", "info", "Chat info", priority=True),
         Binding("f1", "help", "Help", priority=True),
@@ -1136,21 +1163,33 @@ class RadioApp(App):
             yield RichLog(id="log", wrap=True, markup=False, highlight=False, max_lines=3000)
         with Horizontal(id="inputbar"):
             yield Label("", id="target")
-            yield Input(placeholder="connecting…", id="message")
+            yield Input(placeholder=tr("connecting…"), id="message")
         yield Footer()
 
     def on_mount(self) -> None:
         self.query_one("#message", Input).disabled = True
-        self.query_one("#sidebar").border_title = "Chats"
-        self.query_one("#log").border_title = "Public"
+        self.query_one("#sidebar").border_title = tr("Chats")
+        self.query_one("#log").border_title = tr("Public")
         self.set_interval(1.0, self.update_topbar)
         self.push_screen(LoginScreen(self.args), self._login_done)
 
     # -- login ---------------------------------------------------------------
 
+    def save_lang(self, lang: str) -> None:
+        try:
+            cfg = CFG.load(self.args.config)
+            cfg.setdefault("ui", {})["lang"] = lang
+            CFG.save(cfg, self.args.config)
+            self.args.cfg = cfg
+        except (CFG.ConfigError, OSError):
+            pass
+
     def _login_done(self, result) -> None:
         if not result:
             self.exit()
+            return
+        if result.get("relang"):
+            self.push_screen(LoginScreen(self.args), self._login_done)
             return
         a = self.args
         a.keys, a.nick, a.passphrase, a.port = (result["keys"], result["nick"],
@@ -1159,12 +1198,12 @@ class RadioApp(App):
         try:
             a.hw = CFG.activate_hardware(a.hw_id)
         except CFG.ConfigError as e:
-            self.push_screen(LoginScreen(a, error=f"{e} (open Settings to choose another "
-                                                  "module)"), self._login_done)
+            self.push_screen(LoginScreen(a, error=tr("{0} (open Settings to choose another module)", e)),
+                             self._login_done)
             return
         try:                                       # remember port + identity for next time
             cfg = CFG.load(a.config)
-            cfg["ui"] = {"port": a.port, "nick": a.nick}
+            cfg["ui"] = {"port": a.port, "nick": a.nick, "lang": i18n.lang()}
             CFG.save(cfg, a.config)
         except (CFG.ConfigError, OSError):
             pass
@@ -1175,11 +1214,11 @@ class RadioApp(App):
             self.push_screen(LoginScreen(a, error=str(e)), self._login_done)
 
     def _open_node(self) -> None:
-        self.sys("Starting…" if self.args.port == AUTO_PORT else f"Opening {self.args.port} ({self.args.hw.name})…")
+        self.sys(tr("Starting…") if self.args.port == AUTO_PORT else tr("Opening {0} ({1})…", self.args.port, self.args.hw.name))
         self.node = Node(self.args.port, self.args.baud, self.args.nick, self.args.keys,
                          self.args.db, fetch_snr=not self.args.no_snr,
                          passphrase=self.args.passphrase,
-                         public_tag=self.args.public_tag,
+                         public_tag=not self.args.plain_name,
                          log_max_rows=self.args.log_cfg.get("max_rows", 0),
                          log_max_days=self.args.log_cfg.get("max_days", 0),
                          radio_factory=make_factory(self.args.hw),
@@ -1191,15 +1230,15 @@ class RadioApp(App):
         self.args.passphrase = None                 # don't keep it around
         self.history = self.node.history(300) + self.history
         self.redraw()
-        self.sys(f"identity: {self.args.keys}   log: {self.args.db}"
-                 + ("" if self.node.protected else "   (UNPROTECTED: no passphrase)"))
+        self.sys(tr("identity: {0}   log: {1}", self.args.keys, self.args.db)
+                 + ("" if self.node.protected else tr("   (UNPROTECTED: no passphrase)")))
         threading.Thread(target=self._start_radio, daemon=True).start()
 
     def _radio_failed(self, error: str) -> None:
         if self.node:
             self.node.stop()
             self.node = None
-        self.push_screen(LoginScreen(self.args, error=f"could not use {self.args.port}: {error}"),
+        self.push_screen(LoginScreen(self.args, error=tr("could not use {0}: {1}", self.args.port, error)),
                          self._login_done)
 
     def _start_radio(self) -> None:
@@ -1213,17 +1252,17 @@ class RadioApp(App):
     def _radio_ready(self, problems: list[str]) -> None:
         self.had_radio = self.node.connected
         if not self.node.connected:
-            self.sys(f"no radio yet: plug in the LA66 to send - TextCast connects by itself. "
-                     f"Your number is {format_number(self.node.number)}.")
+            self.sys(tr("no radio yet: plug in the LA66 to send - TextCast connects by itself. "
+                        "Your number is {0}.", format_number(self.node.number)))
         elif problems:
-            self.sys("WARNING - LA66 configuration mismatch:")
+            self.sys(tr("WARNING - LA66 configuration mismatch:"))
             for p in problems:
                 self.sys("   " + p)
-            self.sys("check that this is the LA66 port and it runs the P2P firmware; "
-                     "F7 opens the radio settings")
+            self.sys(tr("check that this is the LA66 port and it runs the P2P firmware; "
+                        "F7 opens the radio settings"))
         else:
-            self.sys(f"radio ready ({PROFILE.freq_mhz:.3f} MHz · SF{PROFILE.sf}). "
-                     f"Your number is {format_number(self.node.number)}. Ctrl+N adds a person, F1 helps.")
+            self.sys(tr("radio ready ({0} MHz · SF{1}). Your number is {2}. Ctrl+N adds a person, F1 helps.",
+                        f"{PROFILE.freq_mhz:.3f}", PROFILE.sf, format_number(self.node.number)))
         self.run_worker(self.rebuild_sidebar(), exclusive=True)
         inp = self.query_one("#message", Input)
         inp.disabled = False
@@ -1239,7 +1278,7 @@ class RadioApp(App):
         last = {c: self._last(c) for c, _ in chats}
         chats.sort(key=lambda x: (x[1] != "public", -(last[x[0]].ts if last[x[0]] else 0),
                                   self.node.channel_title(x[0]).lower()))
-        self.items = [ChatItem(c, t, "Public" if t == "public" else self.node.channel_title(c)) for c, t in chats]
+        self.items = [ChatItem(c, t, tr("Public") if t == "public" else self.node.channel_title(c)) for c, t in chats]
         self.rows = list(self.items)
         for it in self.items:
             await lv.append(it)
@@ -1354,21 +1393,21 @@ class RadioApp(App):
         ctype = self.node.channel_type(self.channel)
         label = self.query_one("#target", Label)
         inp = self.query_one("#message", Input)
-        name = "Public" if ctype in ("all", "public") else self.node.channel_title(self.channel)
-        desc = CHANNEL_DESC.get(ctype, "")
+        name = tr("Public") if ctype in ("all", "public") else self.node.channel_title(self.channel)
+        desc = tr(CHANNEL_DESC.get(ctype, ""))
         if ctype == "direct":
             c = next((x for x in self.node.keys.contact_info() if "@" + x["handle"] == self.channel), None) \
                 if not self.node.locked else None
             if c:
                 desc += " · " + format_number(c["number"])
-            cls, inp.placeholder = "private", f"private message to {name}"
+            cls, inp.placeholder = "private", tr("private message to {0}", name)
         elif ctype in ("follow", "other"):
-            cls, inp.placeholder = "readonly", "read-only: only the owner posts here"
+            cls, inp.placeholder = "readonly", tr("read-only: only the owner posts here")
         elif ctype in ("group", "own"):
             cls = "private"
-            inp.placeholder = f"message to {name}" + (" (signed: readable by everyone)" if self.signed else "")
+            inp.placeholder = tr("message to {0}", name) + (tr(" (signed: readable by everyone)") if self.signed else "")
         else:
-            cls, inp.placeholder = "public", "message to everyone nearby"
+            cls, inp.placeholder = "public", tr("message to everyone nearby")
         label.update(Text(f"{TYPE_ICON.get(ctype, '·')} {name[:16]}"))
         for c in ("public", "private", "readonly"):
             label.set_class(c == cls, c)
@@ -1380,8 +1419,8 @@ class RadioApp(App):
             return
         n, mx = self.node.byte_count(self.channel, text), PROFILE.max_payload
         bar = self.query_one("#inputbar")
-        bar.border_subtitle = (f"[b red]{n} / {mx} bytes - too long for one radio message[/]" if n > mx
-                               else f"{n} / {mx} bytes" if n > mx * 0.7 else "")
+        bar.border_subtitle = ("[b red]" + tr("{0} / {1} bytes - too long for one radio message", n, mx) + "[/]"
+                               if n > mx else tr("{0} / {1} bytes", n, mx) if n > mx * 0.7 else "")
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "message":
@@ -1400,7 +1439,7 @@ class RadioApp(App):
         try:
             m = self.node.send(self.channel, text, self.signed)
         except (KeyError_, PayloadTooLong, ValueError) as e:
-            self._notify(str(e), severity="error")
+            self._notify(tr(str(e)), severity="error")
             event.input.value = text
             return
         self.add_msg(m)
@@ -1429,7 +1468,7 @@ class RadioApp(App):
         elif cmd == "/add":
             self.action_new_chat(arg)
         elif cmd == "/number":
-            self.sys(f"your TextCast number: {format_number(self.node.number)}")
+            self.sys(tr("your TextCast number: {0}", format_number(self.node.number)))
         elif cmd == "/log":
             self.action_radio_log()
         elif cmd == "/contacts":
@@ -1453,7 +1492,7 @@ class RadioApp(App):
             if self.node.channel_type(self.channel) == "group":
                 self.add_msg(self.node.announce(self.channel))
             else:
-                self._notify("switch to a group channel first", severity="warning")
+                self._notify(tr("switch to a group channel first"), severity="warning")
         elif cmd == "/member" and arg:
             try:
                 self.node.key_member(self.channel, arg)
@@ -1461,7 +1500,7 @@ class RadioApp(App):
             except KeyError_ as e:
                 self._notify(str(e), severity="error")
         else:
-            self._notify(f"unknown command {cmd} (F1 for help)", severity="warning")
+            self._notify(tr("unknown command {0} (F1 for help)", cmd), severity="warning")
 
     # -- actions -------------------------------------------------------------
 
@@ -1487,12 +1526,13 @@ class RadioApp(App):
 
     def _radio_state(self, state: str) -> None:
         if state == "lost":
-            self.sys("radio unplugged - plug it back in, TextCast reconnects by itself")
+            self.sys(tr("radio unplugged - plug it back in, TextCast reconnects by itself"))
         elif state == "back":
             first, self.had_radio = not self.had_radio, True
-            self.sys(f"radio {'connected' if first else 'back'} ({PROFILE.freq_mhz:.3f} MHz · SF{PROFILE.sf})")
+            self.sys(tr("radio connected ({0} MHz · SF{1})" if first else "radio back ({0} MHz · SF{1})",
+                        f"{PROFILE.freq_mhz:.3f}", PROFILE.sf))
         else:
-            self.sys("radio back, but " + state.partition(": ")[2])
+            self.sys(tr("radio back, but {0}", state.partition(": ")[2]))
         self.update_topbar()
 
     def action_info(self) -> None:
@@ -1519,11 +1559,12 @@ class RadioApp(App):
         if not self.node:
             return
         lines = [render_log(m, self.node.channel_title) for m in self.history[-300:] if m.direction != "sys"]
-        body = Text("\n").join(reversed(lines)) if lines else Text("Nothing heard yet.", style="grey58")
-        self.push_screen(InfoScreen("Radio log (newest first)", body, wide=True))
+        body = Text("\n").join(reversed(lines)) if lines else Text(tr("Nothing heard yet."), style="grey58")
+        self.push_screen(InfoScreen(tr("Radio log (newest first)"), body, wide=True))
 
     def action_help(self) -> None:
-        self.push_screen(InfoScreen("Help", Text.from_markup(HELP), wide=True))
+        self.push_screen(InfoScreen(tr("Help"), Text.from_markup(i18n.HELP_VI if i18n.lang() == "vi" else HELP),
+                                    wide=True))
 
     def action_keys(self) -> None:
         if self.node:
@@ -1536,7 +1577,7 @@ class RadioApp(App):
         try:
             share = self.node.key_share(self.channel)
         except KeyError_:
-            self._notify("select a group, your stream or a followed stream first",
+            self._notify(tr("select a group, your stream or a followed stream first"),
                         severity="warning")
             return
         ctype = self.node.channel_type(self.channel)
@@ -1560,7 +1601,7 @@ class RadioApp(App):
         if not self.node:
             return
         if not self.node.protected:
-            self._notify("no passphrase on this identity (--no-password)", severity="warning")
+            self._notify(tr("no passphrase on this identity (--no-password)"), severity="warning")
             return
         if self.node.locked:
             return
@@ -1575,7 +1616,7 @@ class RadioApp(App):
     def _after_unlock(self, _result) -> None:
         self.last_activity = time.monotonic()
         self.history = self.node.history(300)
-        self.sys("unlocked")
+        self.sys(tr("unlocked"))
         self.redraw()
         self.run_worker(self.rebuild_sidebar(), exclusive=True)
         self.query_one("#message", Input).focus()
@@ -1617,17 +1658,17 @@ class RadioApp(App):
             cfg["hardware"] = {"type": new_hw}
             CFG.save(cfg, self.args.config)
         except (CFG.ConfigError, OSError) as e:
-            self._notify(str(e), severity="error")
+            self._notify(tr(str(e)), severity="error")
             return
         if hw_changed and self.node:
-            self.sys(f"radio module set to {new_hw} - it takes effect at the next start")
+            self.sys(tr("radio module set to {0} - it takes effect at the next start", new_hw))
         self.args.log_cfg = result["log"]
         if not self.node:
             apply_profile(profile)
-            self._notify(f"saved: {profile.name} {profile.freq_mhz:.3f} MHz SF{profile.sf}")
+            self._notify(tr("saved: {0} {1} MHz SF{2}", profile.name, f"{profile.freq_mhz:.3f}", profile.sf))
             return
-        self.sys(f"applying {profile.name} {profile.freq_mhz:.3f} MHz SF{profile.sf} "
-                 f"BW{profile.bw_hz / 1000:g} to the LA66…")
+        self.sys(tr("applying {0} {1} MHz SF{2} BW{3} to the LA66…", profile.name, f"{profile.freq_mhz:.3f}",
+                    profile.sf, f"{profile.bw_hz / 1000:g}"))
         node = self.node
 
         def work():
@@ -1641,12 +1682,12 @@ class RadioApp(App):
 
     def _reconfigured(self, problems: list[str]) -> None:
         if problems:
-            self.sys("WARNING - the LA66 did not take all settings:")
+            self.sys(tr("WARNING - the LA66 did not take all settings:"))
             for p in problems:
                 self.sys("   " + p)
         else:
-            self.sys(f"radio profile applied: {PROFILE.name}. "
-                     "Make sure every other node uses the same settings.")
+            self.sys(tr("radio profile applied: {0}. Make sure every other node uses the same settings.",
+                        PROFILE.name))
         self.update_target()
 
     def action_whoami(self) -> None:
@@ -1657,17 +1698,17 @@ class RadioApp(App):
         except KeyError_ as e:
             self._notify(str(e), severity="error")
             return
-        body = Text.assemble(("Handle        ", "grey58"), (f"{handle}\n", "bold"),
-                             ("Fingerprint   ", "grey58"), (f"{fp}\n\n", "bold"),
-                             ("Your identity string - people add it as a contact (F2):\n",
+        body = Text.assemble((tr("Handle        "), "grey58"), (f"{handle}\n", "bold"),
+                             (tr("Fingerprint   "), "grey58"), (f"{fp}\n\n", "bold"),
+                             (tr("Your identity string - people add it as a contact (F2):") + "\n",
                               "grey58"), (lid + "\n\n", "bold"))
         q = qr_text(lid)
         if q:
             body.append_text(q)
             body.append("\n")
-        body.append("To be sure it is really you, compare the fingerprint in person or by phone.",
+        body.append(tr("To be sure it is really you, compare the fingerprint in person or by phone."),
                     style="grey58")
-        self.push_screen(InfoScreen("Who am I", body, copy=lid))
+        self.push_screen(InfoScreen(tr("Who am I"), body, copy=lid))
 
     def action_resend(self) -> None:
         """Resend the latest private message that was not confirmed (this channel first)."""
@@ -1678,19 +1719,19 @@ class RadioApp(App):
         here = [m for m in todo if m.channel == self.channel]
         m = (here or todo or [None])[-1]
         if m is None:
-            self._notify("nothing to resend: every private message was confirmed", severity="information")
+            self._notify(tr("nothing to resend: every private message was confirmed"), severity="information")
             return
         try:
             self.node.resend(m)
             self.redraw()
         except KeyError_ as e:
-            self._notify(str(e), severity="error")
+            self._notify(tr(str(e)), severity="error")
 
     def action_toggle_signed(self) -> None:
         self.signed = not self.signed
         self.update_target()
-        self._notify("signed: readable by everyone, verifiable by key holders" if self.signed
-                    else "sealed: only key holders can read")
+        self._notify(tr("signed: readable by everyone, verifiable by key holders" if self.signed
+                       else "sealed: only key holders can read"))
 
     def update_topbar(self) -> None:
         if not self.node:
@@ -1703,26 +1744,35 @@ class RadioApp(App):
         left = Text()
         left.append("TextCast", style="bold")
         left.append("   ")
-        left.append(self.node.nick or "(no nick)", style="bold")
+        left.append(self.node.nick or tr("(no nick)"), style="bold")
         if not self.node.locked:
             left.append(f"  {format_number(self.node.number)}", style="grey74")
         if self.node.locked:
-            left.append("  LOCKED ", style="bold white on red")
+            left.append(tr("  LOCKED "), style="bold white on red")
         elif not self.node.protected:
-            left.append("  no passphrase ", style="black on yellow")
+            left.append(tr("  no passphrase "), style="black on yellow")
         right = Text()
         if not self.node.connected:
-            right.append("○ Radio unplugged - plug it back in" if self.node.applied or self.had_radio
-                         else "○ No radio - plug it in to send", style="bold black on yellow")
+            right.append(tr("○ Radio unplugged - plug it back in" if self.node.applied or self.had_radio
+                            else "○ No radio - plug it in to send"), style="bold black on yellow")
         else:
             right.append("● ", style="bold green")
-            right.append(f"Radio on · {PROFILE.freq_mhz:.1f} MHz · SF{PROFILE.sf}", style="grey74")
+            right.append(tr("Radio on · {0} MHz · SF{1}", f"{PROFILE.freq_mhz:.1f}", PROFILE.sf), style="grey74")
             if s["queue"]:
-                right.append(f"   {s['queue']} waiting", style="yellow")
+                right.append(tr("   {0} waiting", s["queue"]), style="yellow")
             if s["wait"] > 0.5 and s["queue"]:
-                right.append(f" (about {s['wait']:.0f} s)", style="yellow")
+                right.append(tr(" (about {0} s)", f"{s['wait']:.0f}"), style="yellow")
         self.query_one("#top-left", Static).update(left)
         self.query_one("#top-right", Static).update(right)
+
+
+def app_class() -> type:
+    """RadioApp with the footer keys in the chosen language."""
+    if i18n.lang() == "en":
+        return RadioApp
+    keys = [Binding(b.key, b.action, tr(b.description), show=b.show, priority=b.priority)
+            for b in RadioApp.BINDINGS]
+    return type("RadioApp", (RadioApp,), {"BINDINGS": keys})
 
 
 def main() -> None:
@@ -1735,8 +1785,10 @@ def main() -> None:
     ap.add_argument("--no-snr", action="store_true")
     ap.add_argument("--lock-minutes", type=float, default=15,
                     help="auto-lock after this many idle minutes (0 = never)")
-    ap.add_argument("--public-tag", action="store_true",
-                    help="write Nick#TAG instead of Nick in plain public messages")
+    ap.add_argument("--plain-name", action="store_true",
+                    help="write just Nick in Public (default Nick#TAG, 5 bytes more)")
+    ap.add_argument("--public-tag", action="store_true", help=argparse.SUPPRESS)  # now the default
+    ap.add_argument("--lang", choices=sorted(i18n.LANGS), help="en or vi (default: saved choice, else the computer's)")
     CFG.add_cli_args(ap)
     a = ap.parse_args()
     try:
@@ -1747,7 +1799,8 @@ def main() -> None:
     a.db_arg, a.keys, a.passphrase = a.db, None, None
     a.hw_id = (a.hardware or a.cfg.get("hardware", {}).get("type")
                or HW.DEFAULT_HARDWARE)
-    app = RadioApp(a)
+    i18n.set_lang(a.lang or a.cfg.get("ui", {}).get("lang") or i18n.system_lang())
+    app = app_class()(a)
     try:
         app.run()
     finally:

@@ -69,6 +69,7 @@ class GenericATRadio(LA66Radio):
             g = m.groupdict()
             rssi = int(g["rssi"]) if g.get("rssi") else None
             snr = int(g["snr"]) if g.get("snr") else None
+            self.heard_at = time.monotonic()           # soft listen-before-talk
             if g.get("payload") is None:               # meta line (e.g. Wio-E5 RSSI/SNR)
                 self._meta = (rssi, snr, time.monotonic())
                 return

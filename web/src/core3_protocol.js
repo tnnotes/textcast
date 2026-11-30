@@ -75,7 +75,7 @@ const Protocol = (() => {
   const frameLenPlain = (text) => 1 + Bytes.utf8(normalize(text)).length;
 
   const CTRL = /[\x00-\x08\x0b-\x1f\x7f]/g;
-  const CALLSIGN = /^([^\s:]{1,16}): /u;
+  const CALLSIGN = /^([^\s:]{1,21}): /u;   // nick (16) or handle nick#TAG (21)
   const TOKENS = /[#@][\p{L}\p{N}\p{M}_\-]+/gu;
   const clean = (s) => s.replace(CTRL, "�");
 
@@ -92,6 +92,16 @@ const Protocol = (() => {
           : `[${this.raw.length} B ${this.msgType === MsgType.SIGNED ? "signed" : "sealed"}]`;
       return `[${this.raw.length} B undecoded]`;
     }
+  }
+
+  // Plain text from a non-TextCast device (no 0x00 mode byte), or null.
+  function rawText(frame) {
+    if (frame.length < 2) return null;
+    const t0 = Bytes.utf8Strict(frame, 0);
+    if (t0 === null) return null;
+    const t = normalize(t0);
+    if (/[\x00-\x09\x0b-\x1f\x7f-\x9f\ufffd]/u.test(t)) return null;
+    return t.trim() ? t : null;
   }
 
   function decode(frame) {
@@ -111,7 +121,7 @@ const Protocol = (() => {
   }
 
   return { P, PROTOCOL_VERSION, PRIVATE_VERSION, firmwareLimit, setHardwareLimits, airtimeMs, effectivePayload,
-           applyProfile, makeMode, parseMode, normalize, compose, encodePlain, frameLenPlain, clean, decode,
+           applyProfile, makeMode, parseMode, normalize, compose, encodePlain, frameLenPlain, clean, decode, rawText, CALLSIGN,
            get profile() { return P.profile; } };
 })();
 

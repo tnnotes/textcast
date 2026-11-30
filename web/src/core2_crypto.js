@@ -283,7 +283,7 @@ class WrongPassphrase extends Error {}
 //   "LTID1" | salt(16) | nonce(12) | ChaCha20(enc, json) | HMAC-SHA256(mac, ...)[:16]
 const Vault = (() => {
   const MAGIC = Bytes.utf8("LTID1");
-  const MIN_PASSPHRASE = 8;
+  const MIN_PASSPHRASE = 4;
   function kdf(passphrase, salt) {
     const k = Scrypt.derive(Bytes.utf8(passphrase), salt, 1 << 15, 8, 1, 64);
     return [k.slice(0, 32), k.slice(32, 64)];

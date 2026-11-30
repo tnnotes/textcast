@@ -55,6 +55,7 @@ class ChatsActivity : Activity(), Session.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        I18n.update(this)
         if (node == null) { startActivity(Intent(this, LoginActivity::class.java)); finish(); return }
         val root = FrameLayout(this)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -70,7 +71,7 @@ class ChatsActivity : Activity(), Session.Listener {
             setPadding(dp(16), dp(10), dp(16), dp(10))
             textSize = 14f
             setBackgroundColor(color(R.color.status_warn_bg))
-            text = "🔒 Locked · tap to unlock"
+            text = tr("🔒 Locked · tap to unlock")
             visibility = View.GONE
             setOnClickListener { node?.let { unlock(it) } }
         }
@@ -91,7 +92,7 @@ class ChatsActivity : Activity(), Session.Listener {
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(R.color.accent)) }
-            contentDescription = getString(R.string.new_chat)
+            contentDescription = str(R.string.new_chat)
             elevation = dp(6).toFloat()
             setOnClickListener { newChat() }
         }
@@ -100,7 +101,7 @@ class ChatsActivity : Activity(), Session.Listener {
         })
         setContentView(root)
         title = getString(R.string.app_name)
-        session.startProblems.takeIf { it.isNotEmpty() }?.let { session.addSystem("radio check: " + it.joinToString("; ")) }
+        session.startProblems.takeIf { it.isNotEmpty() }?.let { session.addSystem(tr("radio check: ") + it.joinToString("; ")) }
     }
 
     override fun onResume() {
@@ -140,7 +141,7 @@ class ChatsActivity : Activity(), Session.Listener {
         chats = all.sortedWith(compareBy<Pair<String, String>>({ it.second != "public" },
             { -(session.lastOf(it.first)?.ts ?: 0.0) }, { n.channelTitle(it.first).lowercase() }))
         adapter.notifyDataSetChanged()
-        actionBar?.subtitle = if (n.locked) "🔒 locked" else "My number ${Numbers.format(n.number)}"
+        actionBar?.subtitle = if (n.locked) tr("🔒 locked") else tr("My number {0}", Numbers.format(n.number))
         lockBar.visibility = if (n.locked) View.VISIBLE else View.GONE
         updateStatus()
         invalidateOptionsMenu()
@@ -151,18 +152,18 @@ class ChatsActivity : Activity(), Session.Listener {
         val p = Protocol.profile
         val st = n.stats()
         val (text, warn) = when {
-            session.reconnecting -> "Reconnecting the radio…" to true
-            n.radio == null -> (if (session.deviceLabel == null) "No radio · plug it in to send"
-                                else "Radio unplugged · plug it back in") to true
-            st.queue > 0 -> "● Radio on · ${st.queue} waiting" + (if (st.waitS >= 1) " (about ${st.waitS.toInt()} s)" else "") to false
-            else -> "● Radio on · ${String.format(Locale.ROOT, "%.1f", p.freqMhz)} MHz · SF${p.sf}" to false
+            session.reconnecting -> tr("Reconnecting the radio…") to true
+            n.radio == null -> tr(if (session.deviceLabel == null) "No radio · plug it in to send"
+                                  else "Radio unplugged · plug it back in") to true
+            st.queue > 0 -> tr("● Radio on · {0} waiting", st.queue) + (if (st.waitS >= 1) tr(" (about {0} s)", st.waitS.toInt()) else "") to false
+            else -> tr("● Radio on · {0} MHz · SF{1}", String.format(Locale.ROOT, "%.1f", p.freqMhz), p.sf) to false
         }
         status.text = text
         status.setBackgroundColor(color(if (warn) R.color.status_warn_bg else R.color.status_bg))
     }
 
     private fun chatTitle(c: Pair<String, String>): String =
-        if (c.second == "public") "Public" else node?.channelTitle(c.first) ?: c.first
+        if (c.second == "public") tr("Public") else node?.channelTitle(c.first) ?: c.first
 
     private fun dayKey(ts: Double): Int {
         val c = Calendar.getInstance().apply { timeInMillis = (ts * 1000).toLong() }
@@ -173,17 +174,17 @@ class ChatsActivity : Activity(), Session.Listener {
         timeFmt.format(Date((ts * 1000).toLong())) else DateFormat.getDateInstance(DateFormat.SHORT).format(Date((ts * 1000).toLong()))
 
     private fun preview(c: Pair<String, String>, last: Msg?): String {
-        if (last == null) return when (c.second) {
+        if (last == null) return tr(when (c.second) {
             "public" -> "Everyone nearby"
             "direct" -> "Private chat · tap to write"
             "group" -> "Group"
             "own" -> "Your channel"
             else -> "Channel"
-        }
+        })
         return when {
             last.direction == "tx" && last.kind == "direct" -> (when (last.status) {
                 "delivered" -> "✓✓ "; "sent" -> "✓ "; "queued" -> "🕓 "; else -> "⚠ " }) + last.text
-            last.direction == "tx" -> "You: ${last.text}"
+            last.direction == "tx" -> tr("You: ") + last.text
             c.second in setOf("public", "group") && last.sender != null -> "${last.sender}: ${last.text}"
             else -> last.text
         }
@@ -267,9 +268,9 @@ class ChatsActivity : Activity(), Session.Listener {
         val box = column()
         box.addView(num); box.addView(st); box.addView(name)
         var found: String? = null
-        val d = AlertDialog.Builder(this).setTitle(R.string.new_chat).setView(box)
-            .setPositiveButton("Find", null).setNeutralButton("More…", null)
-            .setNegativeButton(android.R.string.cancel, null).create()
+        val d = AlertDialog.Builder(this).setTitle(str(R.string.new_chat)).setView(box)
+            .setPositiveButton(tr("Find"), null).setNeutralButton(tr("More…"), null)
+            .setNegativeButton(tr("Cancel"), null).create()
         d.setOnShowListener {
             val ok: Button = d.getButton(AlertDialog.BUTTON_POSITIVE)
             ok.setOnClickListener {
@@ -286,7 +287,7 @@ class ChatsActivity : Activity(), Session.Listener {
                 try {
                     val r = n.lookup(num.text.toString())
                     if (r.status == "known") { d.dismiss(); session.openConversation(this, "@" + r.handle); return@setOnClickListener }
-                    st.text = "Looking for ${Numbers.format(r.number)} nearby… (up to 10 s)"
+                    st.text = tr("Looking for {0} nearby… (up to 10 s)", Numbers.format(r.number))
                     ok.isEnabled = false
                     lookupHandler = { res ->
                         if (res.number == r.number) {
@@ -294,19 +295,19 @@ class ChatsActivity : Activity(), Session.Listener {
                             when (res.status) {
                                 "found" -> {
                                     found = res.number
-                                    st.text = "Found ${res.nick} nearby. Save them as:"
+                                    st.text = tr("Found {0} nearby. Save them as:", res.nick ?: "")
                                     name.setText(res.nick)
                                     name.visibility = View.VISIBLE
                                     num.isEnabled = false
-                                    ok.text = "Add and chat"
+                                    ok.text = tr("Add and chat")
                                 }
                                 "conflict" -> {
-                                    st.text = "⚠ Two different devices answered for this number (${res.nick}). " +
-                                        "Someone may be pretending: add the person with their identity string instead (More…)."
+                                    st.text = tr("⚠ Two different devices answered for this number ({0}). " +
+                                        "Someone may be pretending: add the person with their identity string instead (More…).", res.nick ?: "")
                                 }
                                 else -> {
-                                    st.text = "Nobody answered for ${Numbers.format(res.number)}. Check the number. " +
-                                        "They need TextCast open with the radio plugged in, within range."
+                                    st.text = tr("Nobody answered for {0}. Check the number. " +
+                                        "They need TextCast open with the radio plugged in, within range.", Numbers.format(res.number))
                                 }
                             }
                         }
@@ -314,7 +315,7 @@ class ChatsActivity : Activity(), Session.Listener {
                 } catch (e: NumberException) {
                     st.text = e.text()
                 } catch (e: KeyException) {
-                    st.text = if (n.radio == null) "Plug the radio in first: the search goes over the radio." else e.text()
+                    st.text = if (n.radio == null) tr("Plug the radio in first: the search goes over the radio.") else e.text()
                 }
             }
             d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { d.dismiss(); moreWays() }
@@ -327,8 +328,8 @@ class ChatsActivity : Activity(), Session.Listener {
 
     private fun moreWays() {
         val n = node ?: return
-        val items = arrayOf("Paste an identity string or a group invite", "New group", "Groups and channels")
-        AlertDialog.Builder(this).setTitle(R.string.new_chat).setItems(items) { _, w ->
+        val items = arrayOf("Paste an identity string or a group invite", "New group", "Groups and channels").map { tr(it) }.toTypedArray()
+        AlertDialog.Builder(this).setTitle(str(R.string.new_chat)).setItems(items) { _, w ->
             when (w) {
                 0 -> keysUi(n).addKey()
                 1 -> keysUi(n).newGroup()
@@ -339,32 +340,33 @@ class ChatsActivity : Activity(), Session.Listener {
 
     private fun showNumber(n: Node) {
         val number = Numbers.format(n.number)
-        val msg = "Your TextCast number\n\n$number\n\nPeople nearby add you with it (+ on their phone)." +
-            if (n.keys.findable) "" else "\n\nFinding you by number is switched off."
-        AlertDialog.Builder(this).setTitle(n.nick ?: "Me").setMessage(msg)
-            .setPositiveButton("Copy") { _, _ -> copyText("TextCast number", number) }
-            .setNeutralButton("Identity string") { _, _ -> keysUi(n).showIdentity() }
-            .setNegativeButton("Close", null).show()
+        val msg = tr("Your TextCast number") + "\n\n$number\n\n" + tr("People nearby add you with it (+ on their phone).") +
+            if (n.keys.findable) "" else "\n\n" + tr("Finding you by number is switched off.")
+        AlertDialog.Builder(this).setTitle(n.nick ?: tr("Me")).setMessage(msg)
+            .setPositiveButton(tr("Copy")) { _, _ -> copyText("TextCast number", number) }
+            .setNeutralButton(tr("Identity string")) { _, _ -> keysUi(n).showIdentity() }
+            .setNegativeButton(tr("Close"), null).show()
     }
 
     // -- menu (settings) ------------------------------------------------------------------------
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, M_NUMBER, 0, R.string.menu_number)
-        menu.add(0, M_FINDABLE, 1, R.string.menu_findable).isCheckable = true
-        menu.add(0, M_GROUPS, 2, R.string.menu_groups)
-        menu.add(0, M_RADIO, 3, R.string.radio_settings)
-        menu.add(0, M_LOG, 4, R.string.menu_log)
-        menu.add(0, M_LOCK, 5, R.string.menu_lock)
-        menu.add(0, M_PASSWD, 6, R.string.menu_passwd)
-        menu.add(0, M_EXPORT, 7, R.string.menu_export)
-        menu.add(0, M_LOGOUT, 8, R.string.menu_disconnect)
+        menu.add(0, M_NUMBER, 0, str(R.string.menu_number))
+        menu.add(0, M_FINDABLE, 1, str(R.string.menu_findable)).isCheckable = true
+        menu.add(0, M_GROUPS, 2, str(R.string.menu_groups))
+        menu.add(0, M_RADIO, 3, str(R.string.radio_settings))
+        menu.add(0, M_LOG, 4, str(R.string.menu_log))
+        menu.add(0, M_LOCK, 5, str(R.string.menu_lock))
+        menu.add(0, M_PASSWD, 6, str(R.string.menu_passwd))
+        menu.add(0, M_EXPORT, 7, str(R.string.menu_export))
+        menu.add(0, M_LANG, 8, tr("Language") + " / Ngôn ngữ")
+        menu.add(0, M_LOGOUT, 9, str(R.string.menu_disconnect))
         return true
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         val n = node ?: return false
-        menu.findItem(M_LOCK).setTitle(if (n.locked) R.string.menu_unlock else R.string.menu_lock).isVisible = n.protected
+        menu.findItem(M_LOCK).setTitle(str(if (n.locked) R.string.menu_unlock else R.string.menu_lock)).isVisible = n.protected
         menu.findItem(M_PASSWD).isVisible = n.protected && !n.locked
         menu.findItem(M_FINDABLE).isChecked = n.keys.findable
         for (id in listOf(M_NUMBER, M_FINDABLE, M_GROUPS, M_EXPORT)) menu.findItem(id).isEnabled = !n.locked
@@ -384,6 +386,7 @@ class ChatsActivity : Activity(), Session.Listener {
                 bg({ n.keys.changePassphrase(p) }) { r -> r.onSuccess { toast("Passphrase changed") }.onFailure { toast(it.text()) } }
             }
             M_EXPORT -> exportIdentity(n)
+            M_LANG -> chooseLanguage { recreate() }
             M_LOGOUT -> confirm("Log out", "Stop listening and close the identity?", "Log out") {
                 session.disconnect()
                 startActivity(Intent(this, LoginActivity::class.java))
@@ -396,12 +399,12 @@ class ChatsActivity : Activity(), Session.Listener {
     private fun showLog() {
         val n = node ?: return
         val lines = session.messages.filter { it.direction != "sys" }.takeLast(200).reversed().joinToString("\n\n") { m ->
-            val where = when (m.channel) { "other" -> "not for you"; "public" -> "public"; else -> n.channelTitle(m.channel) }
+            val where = when (m.channel) { "other" -> tr("not for you"); "public" -> tr("public"); else -> n.channelTitle(m.channel) }
             val sig = if (m.rssi != null) " · ${m.rssi} dBm" + (m.snr?.let { " · SNR $it" } ?: "") else ""
-            "${whenText(m.ts)} ${timeFmt.format(Date((m.ts * 1000).toLong()))} · ${if (m.direction == "tx") "sent" else "heard"} · " +
+            "${whenText(m.ts)} ${timeFmt.format(Date((m.ts * 1000).toLong()))} · ${tr(if (m.direction == "tx") "sent" else "heard")} · " +
                 "${m.kind} · $where$sig · ${m.size} B\n${m.sender?.let { "$it: " } ?: ""}${m.text}"
-        }.ifEmpty { "Nothing heard yet." }
-        info(getString(R.string.menu_log), lines)
+        }.ifEmpty { tr("Nothing heard yet.") }
+        info(str(R.string.menu_log), lines)
     }
 
     private fun unlock(n: Node) {
@@ -412,7 +415,7 @@ class ChatsActivity : Activity(), Session.Listener {
                 r.onSuccess {
                     session.messages.clear(); session.messages.addAll(n.history())
                     refresh()
-                }.onFailure { e -> toast(if (e is WrongPassphrase) "Wrong passphrase" else e.text()) }
+                }.onFailure { e -> toast(if (e is WrongPassphrase) tr("Wrong passphrase") else e.text()) }
             }
             null
         }
@@ -443,7 +446,7 @@ class ChatsActivity : Activity(), Session.Listener {
             try {
                 contentResolver.openOutputStream(uri)!!.use { it.write(blob) }
                 toast("Identity backed up")
-            } catch (e: Exception) { toast("Backup failed: ${e.text()}") }
+            } catch (e: Exception) { toast(tr("Backup failed: {0}", e.text())) }
             exportBlob = null
         }
     }
@@ -459,6 +462,7 @@ class ChatsActivity : Activity(), Session.Listener {
         private const val M_PASSWD = 7
         private const val M_EXPORT = 8
         private const val M_LOGOUT = 9
+        private const val M_LANG = 10
         private const val REQ_EXPORT = 20
         private val AVATAR = intArrayOf(0xFFC0392B.toInt(), 0xFFD35400.toInt(), 0xFFB7950B.toInt(), 0xFF27AE60.toInt(),
             0xFF16A085.toInt(), 0xFF2980B9.toInt(), 0xFF8E44AD.toInt(), 0xFF2C3E50.toInt(), 0xFFA0522D.toInt(), 0xFF5D6D7E.toInt())

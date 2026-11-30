@@ -71,6 +71,7 @@ class ChatActivity : Activity(), Session.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        I18n.update(this)
         if (node == null) { startActivity(Intent(this, LoginActivity::class.java)); finish(); return }
         setContentView(R.layout.activity_chat)
         status = findViewById(R.id.status)
@@ -80,6 +81,7 @@ class ChatActivity : Activity(), Session.Listener {
         count = findViewById(R.id.count)
         signed = findViewById(R.id.signed)
         sendBtn = findViewById(R.id.send)
+        I18n.translateTree(list.rootView)
         list.adapter = adapter
         list.emptyView = empty
         list.setBackgroundColor(color(R.color.chat_wall))
@@ -167,8 +169,8 @@ class ChatActivity : Activity(), Session.Listener {
         val k = dayKey(ts)
         val now = System.currentTimeMillis() / 1000.0
         return when (k) {
-            dayKey(now) -> "Today"
-            dayKey(now - 86400) -> "Yesterday"
+            dayKey(now) -> tr("Today")
+            dayKey(now - 86400) -> tr("Yesterday")
             else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date((ts * 1000).toLong()))
         }
     }
@@ -200,11 +202,12 @@ class ChatActivity : Activity(), Session.Listener {
     private fun emptyHint(type: String): String {
         val who = node?.channelTitle(current) ?: current
         return when (type) {
-            "direct" -> "🔒 Messages to $who are private: only $who's device can read them.\n\n✓✓ means $who's device got the message."
-            "public" -> "📢 Everyone within radio range can read what you write here."
-            "group" -> "🔒 Only members of $current can read messages here."
-            "own" -> "Your channel: you post, people with its string read."
-            "follow" -> "You can read this channel but not post to it."
+            "direct" -> tr("🔒 Messages to {0} are private: only {0}'s device can read them.", who) + "\n\n" +
+                tr("✓✓ means {0}'s device got the message.", who)
+            "public" -> tr("📢 Everyone within radio range can read what you write here.")
+            "group" -> tr("🔒 Only members of {0} can read messages here.", current)
+            "own" -> tr("Your channel: you post, people with its string read.")
+            "follow" -> tr("You can read this channel but not post to it.")
             else -> ""
         }
     }
@@ -219,21 +222,21 @@ class ChatActivity : Activity(), Session.Listener {
         val n = node ?: return
         val type = n.channelType(current)
         val canSend = n.canSend(current)
-        actionBar?.title = if (type == "public") "Public" else n.channelTitle(current)
+        actionBar?.title = if (type == "public") tr("Public") else n.channelTitle(current)
         actionBar?.subtitle = when (type) {
-            "public" -> "Everyone nearby can read"
-            "direct" -> "🔒 Private" + (contact()?.let { " · " + Numbers.format(it.number) } ?: "")
-            "group" -> "🔒 Group"
-            "own" -> "Your channel"
-            else -> "Channel · read only"
+            "public" -> tr("Everyone nearby can read")
+            "direct" -> tr("🔒 Private") + (contact()?.let { " · " + Numbers.format(it.number) } ?: "")
+            "group" -> tr("🔒 Group")
+            "own" -> tr("Your channel")
+            else -> tr("Channel · read only")
         }
         input.isEnabled = canSend
         (input.parent as? View)?.visibility = if (canSend) View.VISIBLE else View.GONE
-        input.hint = when (type) {
+        input.hint = tr(when (type) {
             "public" -> "Message everyone nearby"
             "direct" -> "Private message"
             else -> "Message"
-        }
+        })
         empty.text = emptyHint(type)
         signed.visibility = if (type == "group" || type == "own") View.VISIBLE else View.GONE
         if (signed.visibility == View.GONE) signed.isSelected = false
@@ -251,7 +254,7 @@ class ChatActivity : Activity(), Session.Listener {
         sendBtn.alpha = if (sendBtn.isEnabled) 1f else 0.35f
         if (used >= max * 0.7) {
             count.visibility = View.VISIBLE
-            count.text = if (used > max) "$used / $max bytes - too long for one radio message" else "$used / $max bytes"
+            count.text = if (used > max) tr("{0} / {1} bytes - too long for one radio message", used, max) else tr("{0} / {1} bytes", used, max)
             count.setTextColor(color(if (used > max) R.color.text_error else R.color.text_meta))
         } else count.visibility = View.GONE
     }
@@ -261,9 +264,9 @@ class ChatActivity : Activity(), Session.Listener {
         val n = node ?: return
         val st = n.stats()
         val text: String? = when {
-            session.reconnecting -> "Reconnecting the radio…"
-            n.radio == null -> if (session.deviceLabel == null) "No radio · plug it in to send" else "Radio unplugged · plug it back in"
-            st.queue > 0 -> "${st.queue} waiting to send" + (if (st.waitS >= 1) " (about ${st.waitS.toInt()} s)" else "")
+            session.reconnecting -> tr("Reconnecting the radio…")
+            n.radio == null -> tr(if (session.deviceLabel == null) "No radio · plug it in to send" else "Radio unplugged · plug it back in")
+            st.queue > 0 -> tr("{0} waiting to send", st.queue) + (if (st.waitS >= 1) tr(" (about {0} s)", st.waitS.toInt()) else "")
             else -> null
         }
         status.visibility = if (text == null) View.GONE else View.VISIBLE
@@ -294,10 +297,11 @@ class ChatActivity : Activity(), Session.Listener {
     private fun details(m: Msg): String {
         val parts = ArrayList<String>()
         parts.add(DateFormat.getDateTimeInstance().format(Date((m.ts * 1000).toLong())))
-        if (m.rssi != null) parts.add("Signal ${m.rssi} dBm" + (m.snr?.let { " · SNR $it dB" } ?: ""))
-        parts.add("${m.size} bytes" + (m.airtime?.let { " · ${it.toInt()} ms on air" } ?: ""))
-        if (m.kind == "signed") parts.add("Signed")
-        if (m.verified && m.direction == "rx" && !m.group) parts.add("✓ sent with a key you hold")
+        if (m.rssi != null) parts.add(tr("Signal {0} dBm", m.rssi) + (m.snr?.let { " · SNR $it dB" } ?: ""))
+        parts.add(tr("{0} bytes", m.size) + (m.airtime?.let { tr(" · {0} ms on air", it.toInt()) } ?: ""))
+        if (m.kind == "signed") parts.add(tr("Signed"))
+        if (m.kind == "raw") parts.add(tr("From a device without TextCast"))
+        if (m.verified && m.direction == "rx" && !m.group) parts.add(tr("✓ sent with a key you hold"))
         return parts.joinToString("\n")
     }
 
@@ -305,7 +309,7 @@ class ChatActivity : Activity(), Session.Listener {
         if (m.direction == "sys") return
         val items = mutableListOf("Copy text", "Details")
         if (canResend(m)) items.add(0, "Send again")
-        AlertDialog.Builder(this).setItems(items.toTypedArray()) { _, which ->
+        AlertDialog.Builder(this).setItems(items.map { tr(it) }.toTypedArray()) { _, which ->
             when (items[which]) {
                 "Send again" -> resend(m)
                 "Copy text" -> copyText("message", m.text)
@@ -323,21 +327,23 @@ class ChatActivity : Activity(), Session.Listener {
             "direct" -> {
                 val c = contact()
                 val msg = (c?.let {
-                    "TextCast number ${Numbers.format(it.number)}\n\n" +
-                        (if (it.verified) "✓ Added with their identity string."
-                         else "Added by number. To be sure it's really them, check the number with them.")
-                } ?: "") + "\n\nName on the radio: ${current.drop(1)}"
+                    tr("TextCast number {0}", Numbers.format(it.number)) + "\n\n" +
+                        tr(if (it.verified) "✓ Added with their identity string."
+                           else "Added by number. To be sure it's really them, check the number with them.")
+                } ?: "") + "\n\n" + tr("Name on the radio: {0}", current.drop(1))
                 AlertDialog.Builder(this).setTitle(n.channelTitle(current)).setMessage(msg)
-                    .setPositiveButton("Rename") { _, _ -> rename(n) }
-                    .setNeutralButton("Delete") { _, _ ->
-                        confirm("Delete ${n.channelTitle(current)}", "Remove this person? You can add them again with their number.", "Delete") {
+                    .setPositiveButton(tr("Rename")) { _, _ -> rename(n) }
+                    .setNeutralButton(tr("Delete")) { _, _ ->
+                        confirm(tr("Delete {0}", n.channelTitle(current)), "Remove this person? You can add them again with their number.", "Delete") {
                             n.contactDel(current.drop(1)); finish()
                         }
                     }
-                    .setNegativeButton("Close", null).show()
+                    .setNegativeButton(tr("Close"), null).show()
             }
-            "public" -> info("Public", "Everyone within radio range, with TextCast on the same settings, reads the Public chat. " +
-                "Don't write anything private here: use a private chat (+ and their number).\n\nYou appear as ${n.callsign ?: ""}.")
+            "public" -> info("Public", tr("Everyone within radio range, with TextCast on the same settings, reads the Public chat. " +
+                "Don't write anything private here: use a private chat (+ and their number).") + "\n\n" +
+                tr("You appear as {0}.", n.callsign ?: "") + "\n\n" +
+                tr("Other LoRa devices can join Public too, without TextCast: same radio settings, and the text sent as 0x00 + \"nick: text\"."))
             else -> KeysUi(this, n, { if (n.channels().none { it.first == current }) finish() else channelChanged() })
                 .keyActions(current, type)
         }
@@ -351,7 +357,7 @@ class ChatActivity : Activity(), Session.Listener {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, M_INFO, 0, R.string.menu_info).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        menu.add(0, M_INFO, 0, str(R.string.menu_info)).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         return true
     }
 
@@ -461,9 +467,10 @@ class ChatActivity : Activity(), Session.Listener {
         val meta = color(R.color.text_meta)
         val type = node?.channelType(current) ?: "public"
         if (m.direction == "rx" && type in setOf("public", "group")) {
-            val who = m.sender ?: if (m.kind == "unverified") "unverified" else "?"
+            val who = m.sender ?: tr(if (m.kind == "unverified") "unverified" else if (m.kind == "raw") "unknown device" else "?")
             span(sb, who, StyleSpan(Typeface.BOLD), ForegroundColorSpan(senderColor(who)), RelativeSizeSpan(0.85f))
             if (m.verified && !m.group) span(sb, " ✓", ForegroundColorSpan(color(R.color.text_sealed)), RelativeSizeSpan(0.85f))
+            if (m.kind == "raw") span(sb, " · " + tr("not TextCast"), ForegroundColorSpan(meta), RelativeSizeSpan(0.8f))
             sb.append("\n")
         }
         val dim = m.kind in setOf("undecoded", "locked", "pending", "unverified")
@@ -474,8 +481,8 @@ class ChatActivity : Activity(), Session.Listener {
             val (label, c) = when (m.status) {
                 "sent" -> " ✓" to meta
                 "delivered" -> " ✓✓" to color(R.color.accent)
-                "unconfirmed" -> " ✓\nnot delivered · tap to resend" to color(R.color.text_warn)
-                "failed" -> (if (direct) " ⚠\nnot sent · tap to resend" else " ⚠ not sent") to color(R.color.text_error)
+                "unconfirmed" -> " ✓\n" + tr("not delivered · tap to resend") to color(R.color.text_warn)
+                "failed" -> (if (direct) " ⚠\n" + tr("not sent · tap to resend") else " ⚠ " + tr("not sent")) to color(R.color.text_error)
                 else -> " 🕓" to meta
             }
             span(sb, label, ForegroundColorSpan(c), RelativeSizeSpan(0.75f))

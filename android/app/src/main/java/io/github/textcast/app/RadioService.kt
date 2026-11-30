@@ -57,7 +57,7 @@ class RadioService : Service() {
             if (Build.VERSION.SDK_INT >= 26) {
                 val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 if (nm.getNotificationChannel(CHANNEL) == null)
-                    nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.notif_channel),
+                    nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.str(R.string.notif_channel),
                         NotificationManager.IMPORTANCE_LOW))
             }
         }
@@ -70,7 +70,7 @@ class RadioService : Service() {
             val pi = PendingIntent.getActivity(ctx, 0, open, flags or PendingIntent.FLAG_UPDATE_CURRENT)
             val p = s.profile()
             val title = "${s.node?.handle ?: "TextCast"} · ${p.name} ${String.format(java.util.Locale.ROOT, "%.3f", p.freqMhz)} MHz"
-            val text = if (unread > 0) "$unread new · ${last ?: ""}" else "Listening"
+            val text = if (unread > 0) tr("{0} new", unread) + " · ${last ?: ""}" else tr("Listening")
             @Suppress("DEPRECATION")
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CHANNEL) else Notification.Builder(ctx)
             return b.setSmallIcon(R.drawable.ic_notify)

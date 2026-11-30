@@ -18,7 +18,7 @@ import hashlib
 import os
 import shutil
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "src")

@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.textcast"
         minSdk = 21            // Android 5.0: nearly every phone still in use
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.7.0"
+        versionCode = 3
+        versionName = "0.8.0"
     }
 
     signingConfigs {

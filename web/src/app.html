@@ -147,6 +147,7 @@ details summary{cursor:pointer;color:var(--acc);font-size:14px;padding:8px 0}
 <!-- ================= start ================= -->
 <!-- ================= start ================= -->
 <div id="start">
+  <select class="langSel" id="langStart" aria-label="Language" style="float:right;width:auto"><option value="en">English</option><option value="vi">Tiếng Việt</option></select>
   <h1>📡 TextCast</h1>
   <p class="tag">Text over LoRa radio. No internet, no phone network.</p>
   <div id="noSerial" class="note bad hide">This browser can't talk to a USB radio. Use <b>Chrome</b>, <b>Edge</b> or <b>Firefox 151+</b> on a computer (Windows, macOS, Linux or a Chromebook). On an Android phone, use the TextCast app.</div>
@@ -296,6 +297,7 @@ details summary{cursor:pointer;color:var(--acc);font-size:14px;padding:8px 0}
       <p class="small mut">Fingerprint <b id="myFp"></b></p>
       <button class="ghost" id="copyLid">Copy</button>
     </details>
+    <div class="krow"><div class="k">Language<small>English / Tiếng Việt</small></div><select class="langSel" id="langSet" style="width:auto"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></div>
     <h3>Privacy</h3>
     <div class="krow"><div class="k">Let people find me by my number<small>Your device answers when someone nearby looks up your number.</small></div><input type="checkbox" id="sFind"></div>
     <div class="krow" id="lockRow"><div class="k">Lock now<small>Hides private messages until you type your passphrase.</small></div><button class="ghost" id="bLock">Lock</button></div>
@@ -305,7 +307,7 @@ details summary{cursor:pointer;color:var(--acc);font-size:14px;padding:8px 0}
     <h3>Identity</h3>
     <div class="krow"><div class="k">Back up my identity<small>An encrypted file to keep, or to move to another device.</small></div><button class="ghost" id="mExport">Back up</button></div>
     <div id="exportBox" class="hide">
-      <label class="f">Passphrase for the file (8+ characters)</label><input id="ePass" type="password" class="wide" autocomplete="new-password">
+      <label class="f">Passphrase for the file (4+ characters)</label><input id="ePass" type="password" class="wide" autocomplete="new-password">
       <label class="f">Again</label><input id="ePass2" type="password" class="wide" autocomplete="new-password">
       <div class="row2"><button id="eGo">Download .ltid</button></div>
       <p class="small mut">Move, don't clone: stop using the identity here once it runs elsewhere.</p>
@@ -334,7 +336,7 @@ details summary{cursor:pointer;color:var(--acc);font-size:14px;padding:8px 0}
     <div id="aMsg"></div>
     <h3>History</h3>
     <div class="krow"><div class="k">Clear message history<small>Removes the messages stored in this browser for this identity.</small></div><button class="danger" id="mClear">Clear</button></div>
-    <p class="small mut" style="margin-top:16px">TextCast web __VERSION__ · same protocol as the desktop and Android apps.<br><span id="mInstall"></span></p>
+    <p class="small mut" style="margin-top:16px"><span data-notr>TextCast web __VERSION__ ·</span> <span>same protocol as the desktop and Android apps.</span><br><span id="mInstall"></span></p>
   </div>
 </dialog>
 
@@ -372,8 +374,331 @@ const { Bytes, Protocol, Settings, Regions, Hardware, Node, Keyring, Vault, make
         WrongPassphrase, PayloadTooLong, ConfigError, Crypto, Numbers, NumberException, sleep } = TextCast;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmtTime = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const fmtTime = (t) => new Date(t * 1000).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" });
 const nextFrame = () => new Promise((r) => setTimeout(r, 30));   // let the page paint before heavy work
+
+// -- language: English (built in) and Vietnamese ------------------------------------------
+// tr("English text", a, b) gives the Vietnamese text when Vietnamese is on; {0} {1} are filled in.
+const VI = {
+  // start screen
+  "Text over LoRa radio. No internet, no phone network.": "Nhắn tin qua sóng LoRa. Không cần internet, không cần sóng điện thoại.",
+  "This browser can't talk to a USB radio. Use": "Trình duyệt này không dùng được radio USB. Hãy dùng",
+  "or": "hoặc",
+  "on a computer (Windows, macOS, Linux or a Chromebook). On an Android phone, use the TextCast app.": "trên máy tính (Windows, macOS, Linux hoặc Chromebook). Trên điện thoại Android, hãy dùng app TextCast.",
+  "Who are you?": "Bạn là ai?",
+  "Your name": "Tên của bạn",
+  "e.g. Lan": "ví dụ: Lan",
+  "Protect with a passphrase (shared computer)": "Bảo vệ bằng mật khẩu (máy dùng chung)",
+  "Passphrase": "Mật khẩu",
+  "Passphrase again": "Nhập lại mật khẩu",
+  "Start": "Bắt đầu",
+  "Start without radio": "Bắt đầu không cần radio",
+  "Radio:": "Radio:",
+  "more options": "tùy chọn khác",
+  "Region (everyone must use the same)": "Khu vực (mọi người phải dùng giống nhau)",
+  "Identity": "Danh tính",
+  "New identity": "Danh tính mới",
+  "Import a .ltid file": "Nhập tệp .ltid",
+  "Import": "Nhập",
+  "Passphrase of the file": "Mật khẩu của tệp",
+  "Cancel": "Hủy",
+  "Move, don't clone: stop using the identity on the other device.": "Chuyển, đừng nhân bản: ngừng dùng danh tính này trên thiết bị kia.",
+  "Plug the LoRa USB stick in, press Start and pick it from the list (only the first time). No stick yet? Start anyway and plug it in later. Your identity and messages stay in this browser; private messages are end-to-end encrypted.":
+    "Cắm USB LoRa vào, bấm Bắt đầu rồi chọn nó trong danh sách (chỉ lần đầu). Chưa có USB? Cứ bắt đầu, cắm vào sau cũng được. Danh tính và tin nhắn chỉ lưu trong trình duyệt này; tin nhắn riêng được mã hóa đầu cuối.",
+  " (no passphrase)": " (không mật khẩu)",
+  " (untested)": " (chưa thử)",
+  "Keep my own settings": "Giữ cài đặt của tôi",
+  "your own settings": "cài đặt riêng",
+  " (from your time zone)": " (theo múi giờ của bạn)",
+  "Passphrase (4+ characters)": "Mật khẩu (từ 4 ký tự)",
+  "This identity has no passphrase.": "Danh tính này không có mật khẩu.",
+  "Start as {0}": "Bắt đầu với tên {0}",
+  "Not a TextCast identity file": "Không phải tệp danh tính TextCast",
+  "not a TextCast identity file": "không phải tệp danh tính TextCast",
+  "an identity called '{0}' already exists in this browser": "trình duyệt này đã có danh tính tên '{0}'",
+  "Imported {0}.": "Đã nhập {0}.",
+  " Type the passphrase to open it.": " Nhập mật khẩu để mở.",
+  "Opening the file…": "Đang mở tệp…",
+  "Wrong passphrase for that file": "Sai mật khẩu của tệp",
+  "type your name": "hãy nhập tên",
+  "an identity called '{0}' already exists": "đã có danh tính tên '{0}'",
+  "the passphrase needs at least 4 characters": "mật khẩu cần ít nhất 4 ký tự",
+  "the two passphrases differ": "hai mật khẩu không khớp",
+  "type your passphrase": "hãy nhập mật khẩu",
+  "Unlocking (a second or two)…": "Đang mở khóa (một hai giây)…",
+  "Opening…": "Đang mở…",
+  "Saved radio settings not usable ({0}); using {1}.": "Cài đặt radio đã lưu không dùng được ({0}); dùng {1}.",
+  "Wrong passphrase": "Sai mật khẩu",
+  "Type your passphrase": "Hãy nhập mật khẩu",
+  "Install app": "Cài app",
+  "Language": "Ngôn ngữ",
+  // radio
+  "Connect": "Kết nối",
+  "Connecting to the radio…": "Đang kết nối radio…",
+  "Could not open the radio: {0}. Is another app (or tab) using it?": "Không mở được radio: {0}. Có app (hoặc tab) khác đang dùng nó không?",
+  "Setting up the radio for TextCast…": "Đang cài đặt radio cho TextCast…",
+  "Checking the radio settings (a few seconds)…": "Đang kiểm tra cài đặt radio (vài giây)…",
+  "The radio did not take all settings: ": "Radio không nhận hết cài đặt: ",
+  "Radio ready: {0} MHz, SF{1}. Say hello!": "Radio sẵn sàng: {0} MHz, SF{1}. Chào mọi người đi!",
+  "Radio unplugged. Plug it back in: TextCast reconnects by itself.": "Đã rút radio. Cắm lại là TextCast tự kết nối.",
+  "The radio is plugged in but doesn't answer. Unplug it, wait a moment and plug it in again.": "Radio đã cắm nhưng không trả lời. Rút ra, chờ một chút rồi cắm lại.",
+  "This browser can't use a USB radio: reading only": "Trình duyệt này không dùng được radio USB: chỉ đọc",
+  "Radio unplugged · plug it back in": "Đã rút radio · cắm lại để dùng",
+  "No radio · plug it in to send": "Chưa có radio · cắm vào để gửi",
+  "Radio on · {0} MHz · SF{1}": "Radio đang bật · {0} MHz · SF{1}",
+  " · {0} waiting": " · {0} đang chờ",
+  " (about {0} s)": " (khoảng {0} giây)",
+  // chat list and conversation
+  "Settings": "Cài đặt",
+  "🔒 Locked": "🔒 Đã khóa",
+  "Unlock": "Mở khóa",
+  "💾 Back up your identity so you can't lose it.": "💾 Sao lưu danh tính để không bị mất.",
+  "Back up": "Sao lưu",
+  "Later": "Để sau",
+  "New chat": "Trò chuyện mới",
+  "Pick a chat on the left,": "Chọn một cuộc trò chuyện bên trái,",
+  "or press ＋ to add a person.": "hoặc bấm ＋ để thêm người.",
+  "Back": "Quay lại",
+  "Info": "Thông tin",
+  "Only the owner of this channel can post.": "Chỉ chủ kênh mới đăng được.",
+  "Message": "Tin nhắn",
+  "Send": "Gửi",
+  "Public": "Công khai",
+  "Today": "Hôm nay",
+  "Yesterday": "Hôm qua",
+  "Everyone nearby": "Mọi người ở gần",
+  "Tap to write a private message": "Chạm để nhắn riêng",
+  "Group": "Nhóm",
+  "Your broadcast channel": "Kênh phát của bạn",
+  "Channel": "Kênh",
+  "You: ": "Bạn: ",
+  "Your number:": "Số của bạn:",
+  "Press ＋ and type a friend's number to chat privately.": "Bấm ＋ và nhập số của bạn bè để nhắn riêng.",
+  "Everyone nearby can read": "Mọi người ở gần đều đọc được",
+  "🔒 Private": "🔒 Riêng tư",
+  "🔒 Group": "🔒 Nhóm",
+  "Your channel · you post, followers read": "Kênh của bạn · bạn đăng, người theo dõi đọc",
+  "Channel ": "Kênh ",
+  "unknown device": "thiết bị lạ",
+  "not TextCast": "không phải TextCast",
+  "{0} bytes": "{0} byte",
+  "signed": "đã ký",
+  "Tap for details": "Chạm để xem chi tiết",
+  "Sending": "Đang gửi",
+  "Sent by your radio": "Radio của bạn đã gửi",
+  "Delivered: their device confirmed": "Đã nhận: máy họ đã xác nhận",
+  "not delivered": "chưa nhận",
+  "Resend": "Gửi lại",
+  "! not sent": "! chưa gửi",
+  "TextCast sends it again by itself when it hears them": "TextCast tự gửi lại khi nghe thấy họ",
+  "Plug the radio in first.": "Hãy cắm radio trước.",
+  "🔒 Messages to {0} are private: only {0}'s device can read them.": "🔒 Tin nhắn gửi {0} là riêng tư: chỉ máy của {0} đọc được.",
+  "✓✓ means {0}'s device got the message.": "✓✓ nghĩa là máy của {0} đã nhận.",
+  "📢 Everyone within radio range can read what you write here.": "📢 Mọi người trong vùng sóng đều đọc được những gì bạn viết ở đây.",
+  "🔒 Only members of {0} can read messages here.": "🔒 Chỉ thành viên của {0} đọc được tin nhắn ở đây.",
+  "Private message": "Tin nhắn riêng",
+  "Message everyone nearby": "Nhắn cho mọi người ở gần",
+  "{0} / {1} bytes": "{0} / {1} byte",
+  "Too long for one radio message": "Quá dài cho một tin radio",
+  "Plug the radio in first": "Hãy cắm radio trước",
+  "This browser can't use the radio": "Trình duyệt này không dùng được radio",
+  "Too long for one radio message: shorten it.": "Quá dài cho một tin radio: hãy rút gọn.",
+  // new chat
+  "Their TextCast number": "Số TextCast của họ",
+  "e.g. 512 384 9076": "ví dụ: 512 384 9076",
+  "Find": "Tìm",
+  "Found": "Đã tìm thấy",
+  "nearby.": "ở gần.",
+  "Save as": "Lưu với tên",
+  "Add and chat": "Thêm và nhắn tin",
+  "Not sure it's really them? Ask them to read their number to you, or add them with their identity string.": "Không chắc đúng người? Nhờ họ đọc số cho bạn, hoặc thêm họ bằng chuỗi danh tính.",
+  "More": "Thêm",
+  "Paste an identity string or a group invite": "Dán chuỗi danh tính hoặc lời mời vào nhóm",
+  "Add": "Thêm",
+  "New group": "Nhóm mới",
+  "Group name, e.g. family": "Tên nhóm, ví dụ: gia đình",
+  "Create group": "Tạo nhóm",
+  "Looking for {0} nearby…": "Đang tìm {0} ở gần…",
+  "Plug the radio in first: the search goes over the radio.": "Hãy cắm radio trước: việc tìm kiếm đi qua sóng radio.",
+  "⚠ Two different devices answered for this number ({0}). Someone may be pretending. Add the person with their identity string instead.": "⚠ Có hai thiết bị khác nhau trả lời cho số này ({0}). Có thể ai đó đang giả mạo. Hãy thêm người này bằng chuỗi danh tính.",
+  "Nobody answered for {0}.": "Không ai trả lời cho số {0}.",
+  " Check the number. They need TextCast open with the radio plugged in, and to be within range.": " Kiểm tra lại số. Họ cần mở TextCast, cắm radio và ở trong vùng sóng.",
+  "Paste a string first.": "Hãy dán chuỗi trước.",
+  "You joined {0}.": "Bạn đã vào nhóm {0}.",
+  " The members' devices now know you.": " Máy của các thành viên giờ đã biết bạn.",
+  "Type a name for the group.": "Hãy đặt tên cho nhóm.",
+  "Group {0} created. Send this invite to the members (in person or by another app):": "Đã tạo nhóm {0}. Gửi lời mời này cho các thành viên (gặp trực tiếp hoặc qua app khác):",
+  "Copy invite": "Chép lời mời",
+  "Open group": "Mở nhóm",
+  "Copied": "Đã chép",
+  "Sure?": "Chắc chưa?",
+  // info
+  "✓ Added with their identity string": "✓ Đã thêm bằng chuỗi danh tính",
+  "Added by number. To be sure it's really them, check the number with them.": "Đã thêm bằng số. Để chắc đúng người, hãy kiểm tra số với họ.",
+  "Their name on the radio: {0}": "Tên của họ trên sóng: {0}",
+  "Name": "Tên",
+  "Save": "Lưu",
+  "Delete contact": "Xóa liên hệ",
+  "Everyone within radio range, with TextCast on the same settings, reads the Public chat. Don't write anything private here: use a private chat (＋ and their number).":
+    "Mọi người trong vùng sóng, dùng TextCast với cùng cài đặt, đều đọc được kênh Công khai. Đừng viết gì riêng tư ở đây: hãy nhắn riêng (＋ và số của họ).",
+  "Other LoRa devices can join Public too, without TextCast: same radio settings, and the text sent as 0x00 + \"nick: text\".":
+    "Thiết bị LoRa khác cũng vào được kênh Công khai mà không cần TextCast: cùng cài đặt radio, và gửi chữ dạng 0x00 + \"nick: text\".",
+  "You appear as {0}.": "Bạn hiện với tên {0}.",
+  "Invite people": "Mời người khác",
+  "Followers need this string": "Người theo dõi cần chuỗi này",
+  "Leave group": "Rời nhóm",
+  "Delete channel": "Xóa kênh",
+  "Unfollow": "Bỏ theo dõi",
+  "Contact": "Liên hệ",
+  // settings
+  "Your TextCast number": "Số TextCast của bạn",
+  "Copy number": "Chép số",
+  "People nearby can add you with this number.": "Người ở gần có thể thêm bạn bằng số này.",
+  "My identity string (to add me without the radio)": "Chuỗi danh tính của tôi (để thêm tôi không cần radio)",
+  "Fingerprint": "Dấu vân tay",
+  "Copy": "Chép",
+  "Privacy": "Riêng tư",
+  "Let people find me by my number": "Cho người khác tìm tôi bằng số",
+  "Your device answers when someone nearby looks up your number.": "Máy bạn sẽ trả lời khi người ở gần tìm số của bạn.",
+  "Lock now": "Khóa ngay",
+  "Hides private messages until you type your passphrase.": "Ẩn tin nhắn riêng cho đến khi bạn nhập mật khẩu.",
+  "Lock": "Khóa",
+  "Notifications": "Thông báo",
+  "Notify me about new messages": "Báo khi có tin nhắn mới",
+  "When TextCast is in the background.": "Khi TextCast chạy nền.",
+  "Sound": "Âm thanh",
+  "A short beep for a new message in the background.": "Một tiếng bíp ngắn khi có tin mới lúc chạy nền.",
+  "Back up my identity": "Sao lưu danh tính",
+  "An encrypted file to keep, or to move to another device.": "Một tệp đã mã hóa để cất giữ, hoặc chuyển sang thiết bị khác.",
+  "Passphrase for the file (4+ characters)": "Mật khẩu cho tệp (từ 4 ký tự)",
+  "Again": "Nhập lại",
+  "Download .ltid": "Tải về .ltid",
+  "Move, don't clone: stop using the identity here once it runs elsewhere.": "Chuyển, đừng nhân bản: ngừng dùng danh tính ở đây khi đã chạy ở nơi khác.",
+  "Log out": "Đăng xuất",
+  "Disconnects the radio. Your identity stays in this browser.": "Ngắt radio. Danh tính vẫn ở lại trong trình duyệt này.",
+  "Advanced": "Nâng cao",
+  "Radio settings, radio log, channels": "Cài đặt radio, nhật ký radio, kênh",
+  "Radio settings": "Cài đặt radio",
+  "Radio log": "Nhật ký radio",
+  "Every packet heard, with signal strength": "Mọi gói tin nghe được, kèm cường độ tín hiệu",
+  "Show my name with its tag in public": "Hiện tên kèm mã trong kênh Công khai",
+  "\"Lan#K7QX\" instead of \"Lan\", so people can tell two Lans apart.": "\"Lan#K7QX\" thay vì \"Lan\", để phân biệt hai người cùng tên.",
+  "Radio details": "Thông tin radio",
+  "Groups and channels": "Nhóm và kênh",
+  "New broadcast channel": "Kênh phát mới",
+  "Only you post; anyone with its string reads (and knows it's you).": "Chỉ bạn đăng; ai có chuỗi kênh đều đọc được (và biết là bạn).",
+  "Channel name": "Tên kênh",
+  "Create channel": "Tạo kênh",
+  "History": "Lịch sử",
+  "Clear message history": "Xóa lịch sử tin nhắn",
+  "Removes the messages stored in this browser for this identity.": "Xóa các tin nhắn của danh tính này lưu trong trình duyệt.",
+  "Clear": "Xóa",
+  "same protocol as the desktop and Android apps.": "cùng giao thức với app máy tính và Android.",
+  "Unlock first.": "Hãy mở khóa trước.",
+  "{0} · firmware {1}": "{0} · firmware {1}",
+  "not connected": "chưa kết nối",
+  "group · ": "nhóm · ",
+  "your channel: you post, followers read": "kênh của bạn: bạn đăng, người theo dõi đọc",
+  "channel ": "kênh ",
+  "Open": "Mở",
+  "Delete": "Xóa",
+  "None yet. Create a group with ＋ on the chat list.": "Chưa có. Tạo nhóm bằng nút ＋ ở danh sách trò chuyện.",
+  "Channel {0} created. Followers need this string:": "Đã tạo kênh {0}. Người theo dõi cần chuỗi này:",
+  "not for you": "không phải cho bạn",
+  "public": "công khai",
+  "sent": "đã gửi",
+  "heard": "nghe được",
+  "Nothing heard yet.": "Chưa nghe được gì.",
+  "This browser can't show notifications.": "Trình duyệt này không hiện được thông báo.",
+  "Notifications are blocked for this page in the browser settings.": "Thông báo đang bị chặn cho trang này trong cài đặt trình duyệt.",
+  "At least 4 characters.": "Ít nhất 4 ký tự.",
+  "The two passphrases differ.": "Hai mật khẩu không khớp.",
+  "Encrypting…": "Đang mã hóa…",
+  "Saved {0}.ltid. Keep it somewhere safe; it opens in any TextCast app with this passphrase.": "Đã lưu {0}.ltid. Hãy cất ở nơi an toàn; mở được trong mọi app TextCast với mật khẩu này.",
+  "New private message": "Tin nhắn riêng mới",
+  "New message from {0}": "Tin nhắn mới từ {0}",
+  "someone": "ai đó",
+  " · {0} private message waiting": " · {0} tin nhắn riêng đang chờ",
+  " · {0} private messages waiting": " · {0} tin nhắn riêng đang chờ",
+  "Unlocking…": "Đang mở khóa…",
+  // radio settings
+  "Everyone who should hear each other needs the same settings.": "Những ai muốn nghe được nhau cần cùng cài đặt.",
+  "Region": "Khu vực",
+  "Frequency (MHz)": "Tần số (MHz)",
+  "Spreading factor": "Hệ số trải phổ (SF)",
+  "Bandwidth (kHz)": "Băng thông (kHz)",
+  "Coding rate": "Tỷ lệ mã hóa (CR)",
+  "TX power (dBm)": "Công suất phát (dBm)",
+  "Preamble (symbols)": "Preamble (ký hiệu)",
+  "Dwell limit (ms, empty = none)": "Giới hạn thời gian phát (ms, để trống = không)",
+  "Duty cycle (%, empty = none)": "Chu kỳ phát (%, để trống = không)",
+  "Apply": "Áp dụng",
+  "Region defaults": "Mặc định của khu vực",
+  "Your own settings.": "Cài đặt riêng.",
+  "up to {0} bytes per message, {1} ms on air.": "tối đa {0} byte mỗi tin, {1} ms trên sóng.",
+  "Applying to the radio (about 8 seconds)…": "Đang áp dụng cho radio (khoảng 8 giây)…",
+  "Saved.": "Đã lưu.",
+  "The radio did not take: {0}": "Radio không nhận: {0}",
+  "Done.": "Xong.",
+  "Radio set to {0} MHz SF{1} {2} kHz, {3} dBm.": "Radio đặt ở {0} MHz SF{1} {2} kHz, {3} dBm.",
+  // offline and install
+  "A new version of TextCast is ready. It will be used the next time you open it.": "Đã có phiên bản TextCast mới. Lần mở sau sẽ dùng bản mới.",
+  "Running as an installed app.": "Đang chạy như app đã cài.",
+  "Opened from a file: it works offline. To install TextCast as an app, open it from its web address.": "Mở từ tệp: dùng được khi không có mạng. Muốn cài TextCast thành app, hãy mở từ địa chỉ web.",
+  "You can install TextCast as an app (button on the start screen).": "Bạn có thể cài TextCast thành app (nút ở màn hình bắt đầu).",
+  "Works offline after this visit. In Chrome or Edge you can install it from the address bar.": "Dùng được khi không có mạng sau lần mở này. Trong Chrome hoặc Edge có thể cài từ thanh địa chỉ.",
+  // messages from the core
+  "plug in the radio to send": "hãy cắm radio để gửi",
+  "not connected to a radio": "chưa kết nối radio",
+  "identity is locked - unlock first": "danh tính đang khóa - hãy mở khóa trước",
+  "identity is locked": "danh tính đang khóa",
+  "nick must be 1-16 characters, no spaces or : # , =": "tên phải từ 1-16 ký tự, không có khoảng trắng hoặc : # , =",
+  "label must be one word without : # , = and not public/all/other": "tên phải là một từ, không có : # , = và không phải public/all/other",
+  "a name is needed": "cần có tên",
+  "a TextCast number has 10 digits": "số TextCast có 10 chữ số",
+  "that number has a typo (check digit does not match)": "số này bị gõ sai (chữ số kiểm tra không khớp)",
+  "that is your own number": "đây là số của chính bạn",
+  "paste a string starting with lts3:, ltg2: or lid1:": "hãy dán chuỗi bắt đầu bằng lts3:, ltg2: hoặc lid1:",
+  "not an identity string (lid1:handle:key)": "không phải chuỗi danh tính (lid1:tên:khóa)",
+  "identity string is damaged": "chuỗi danh tính bị hỏng",
+  "not a group string (ltg2:… or ltg1:…)": "không phải chuỗi nhóm (ltg2:… hoặc ltg1:…)",
+  "group secret is damaged": "khóa nhóm bị hỏng",
+  "this identity has no passphrase": "danh tính này không có mật khẩu",
+};
+const LANGS = { en: "English", vi: "Tiếng Việt" };
+let LANG = "en";
+function tr(s, ...a) {
+  const t = LANG === "vi" && Object.prototype.hasOwnProperty.call(VI, s) ? VI[s] : s;
+  return a.length ? t.replace(/\{(\d)\}/g, (_, i) => a[+i] ?? "") : t;
+}
+const errText = (e) => tr(e && e.message !== undefined ? e.message : String(e));
+const LOCALE = () => (LANG === "vi" ? "vi-VN" : undefined);
+// Translate the page's fixed text (text nodes, placeholders, titles). The English original
+// is kept on each node, so switching language back and forth works.
+function translatePage(root = document.body) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.parentElement && n.parentElement.closest("script, style, [data-notr]")) continue;
+    if (n.__en === undefined) n.__en = n.nodeValue;
+    const raw = n.__en, key = raw.trim();
+    if (!key || !Object.prototype.hasOwnProperty.call(VI, key)) { if (n.nodeValue !== raw && LANG === "en") n.nodeValue = raw; continue; }
+    n.nodeValue = raw.replace(key, tr(key));
+  }
+  root.querySelectorAll("[placeholder], [title]").forEach((el) => {
+    for (const at of ["placeholder", "title"]) {
+      if (!el.hasAttribute(at)) continue;
+      const k = "__en_" + at;
+      if (el[k] === undefined) el[k] = el.getAttribute(at);
+      el.setAttribute(at, tr(el[k]));
+    }
+  });
+  document.documentElement.lang = LANG;
+}
+function setLang(l) {
+  LANG = l in LANGS ? l : "en";
+  translatePage();
+  document.querySelectorAll(".langSel").forEach((s) => (s.value = LANG));
+}
 
 // -- storage: localStorage, values base64 --------------------------------------------------
 const PREFIX = "textcast/";
@@ -464,16 +789,16 @@ function fillStart() {
   newMode = newMode || !ids.length;
   $("#idPick").classList.toggle("hide", newMode || !ids.length);
   const sel = $("#idSel");
-  sel.innerHTML = ids.map((x, i) => `<option value="${i}">${esc(x.nick)}${x.protected ? "" : "  (no passphrase)"}</option>`).join("");
+  sel.innerHTML = ids.map((x, i) => `<option value="${i}">${esc(x.nick)}${x.protected ? "" : " " + tr(" (no passphrase)")}</option>`).join("");
   const idx = ids.findIndex((x) => x.nick === cfg.ui.nick);
   if (ids.length) sel.value = String(idx >= 0 ? idx : 0);
   sel.onchange = idChanged;
   $("#hwSel").innerHTML = Object.values(Hardware.BUILTIN).map((h) =>
-    `<option value="${esc(h.name)}">${esc(h.description)}${h.verified ? "" : " (untested)"}</option>`).join("");
+    `<option value="${esc(h.name)}">${esc(h.description)}${h.verified ? "" : tr(" (untested)")}</option>`).join("");
   $("#hwSel").value = cfg.hardware.type in Hardware.BUILTIN ? cfg.hardware.type : Hardware.DEFAULT;
   const custom = !(cfg.radio.region in Regions.PRESETS) || ["freq_mhz", "sf", "bw_khz", "cr", "power_dbm", "preamble"].some((k) => cfg.radio[k] !== null && cfg.radio[k] !== undefined);
   $("#regionSel").innerHTML = Object.entries(Regions.PRESETS).map(([r, x]) => `<option value="${r}">${r} · ${esc(x.note.split(/[.(]/)[0])}</option>`).join("") +
-    (custom ? `<option value="__keep">Keep my own settings</option>` : "");
+    (custom ? `<option value="__keep">${tr("Keep my own settings")}</option>` : "");
   $("#regionSel").value = custom ? "__keep" : cfg.radio.region;
   idChanged();
   radioSummary();
@@ -481,9 +806,9 @@ function fillStart() {
 function radioSummary() {
   const hwName = (Hardware.BUILTIN[$("#hwSel").value] || {}).description || "";
   const short = hwName.split(" with ")[0];
-  const r = $("#regionSel").value === "__keep" ? "your own settings" : $("#regionSel").value;
+  const r = $("#regionSel").value === "__keep" ? tr("your own settings") : $("#regionSel").value;
   const pr = Regions.PRESETS[$("#regionSel").value];
-  $("#radioSummary").textContent = `${short}, ${r}` + (regionGuessed && $("#regionSel").value === cfg.radio.region ? " (from your time zone)" : "");
+  $("#radioSummary").textContent = `${short}, ${r}` + (regionGuessed && $("#regionSel").value === cfg.radio.region ? tr(" (from your time zone)") : "");
   $("#regionNote").textContent = pr ? pr.note : "";
 }
 $("#optToggle").onclick = (e) => { e.preventDefault(); $("#options").classList.toggle("hide"); };
@@ -500,9 +825,9 @@ function idChanged() {
   const wantPass = newMode ? $("#protect").checked : id.protected;
   $("#passBox").classList.toggle("hide", !wantPass);
   $("#pass2Box").classList.toggle("hide", !newMode);
-  $("#passLabel").textContent = newMode ? "Passphrase (8+ characters)" : "Passphrase";
-  $("#passHint").textContent = newMode ? "" : id.protected ? "" : "This identity has no passphrase.";
-  $("#go").textContent = newMode || !ids.length ? "Start" : `Start as ${id.nick}`;
+  $("#passLabel").textContent = tr(newMode ? "Passphrase (4+ characters)" : "Passphrase");
+  $("#passHint").textContent = newMode ? "" : id.protected ? "" : tr("This identity has no passphrase.");
+  $("#go").textContent = newMode || !ids.length ? tr("Start") : tr("Start as {0}", id.nick);
   if (!newMode && ids.length > 1) $("#idPick").classList.remove("hide");
   (newMode ? $("#nick") : id.protected ? $("#pass") : $("#go")).focus();
 }
@@ -521,25 +846,25 @@ $("#importFile").onchange = async (ev) => {
     return;
   }
   try { saveImport(JSON.parse(Bytes.utf8Lenient(blob)), blob, false); }
-  catch (e) { startMsg(e instanceof SyntaxError ? "Not a TextCast identity file" : e.message, "err"); }
+  catch (e) { startMsg(e instanceof SyntaxError ? tr("Not a TextCast identity file") : errText(e), "err"); }
 };
 function saveImport(data, blob, isProtected) {
-  if (!data || !data.me || !data.id_seed) throw new Error("not a TextCast identity file");
-  if (identities().some((x) => x.nick.toLowerCase() === data.me.toLowerCase())) throw new Error(`an identity called '${data.me}' already exists in this browser`);
+  if (!data || !data.me || !data.id_seed) throw new Error(tr("not a TextCast identity file"));
+  if (identities().some((x) => x.nick.toLowerCase() === data.me.toLowerCase())) throw new Error(tr("an identity called '{0}' already exists in this browser", data.me));
   store.put(`keys-${data.me}.${isProtected ? "lkey" : "json"}`, blob);
   cfg.ui.nick = data.me; saveConfig();
   newMode = false;
   fillStart();
-  startMsg(`Imported ${data.me}.` + (isProtected ? " Type the passphrase to open it." : ""), "ok");
+  startMsg(tr("Imported {0}.", data.me) + (isProtected ? tr(" Type the passphrase to open it.") : ""), "ok");
 }
 $("#impGo").onclick = async () => {
-  startMsg("Opening the file…"); await nextFrame();
+  startMsg(tr("Opening the file…")); await nextFrame();
   try {
     const [data] = Vault.open(pendingImport, $("#impPass").value);
     $("#importBox").classList.add("hide"); $("#impPass").value = "";
     saveImport(data, pendingImport, true);
     pendingImport = null;
-  } catch (e) { startMsg(e instanceof WrongPassphrase ? "Wrong passphrase for that file" : e.message, "err"); }
+  } catch (e) { startMsg(e instanceof WrongPassphrase ? tr("Wrong passphrase for that file") : errText(e), "err"); }
 };
 $("#impPass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#impGo").click(); });
 $("#impCancel").onclick = () => { pendingImport = null; $("#importBox").classList.add("hide"); };
@@ -549,21 +874,21 @@ async function openIdentity() {
   let name, nick, pass = null;
   if (newMode) {
     nick = $("#nick").value.trim();
-    if (!nick) throw new KeyException("type your name");
+    if (!nick) throw new KeyException(tr("type your name"));
     TextCast.Ids.checkNick(nick);
-    if (identities().some((x) => x.nick.toLowerCase() === nick.toLowerCase())) throw new KeyException(`an identity called '${nick}' already exists`);
+    if (identities().some((x) => x.nick.toLowerCase() === nick.toLowerCase())) throw new KeyException(tr("an identity called '{0}' already exists", nick));
     if ($("#protect").checked) {
-      if (p1.length < 8) throw new KeyException("the passphrase needs at least 8 characters");
-      if (p1 !== p2) throw new KeyException("the two passphrases differ");
+      if (p1.length < 4) throw new KeyException(tr("the passphrase needs at least 4 characters"));
+      if (p1 !== p2) throw new KeyException(tr("the two passphrases differ"));
       pass = p1;
     }
     name = `keys-${nick}.${pass ? "lkey" : "json"}`;
   } else {
     const id = identities()[Number($("#idSel").value)];
     nick = id.nick; name = id.name;
-    if (id.protected) { if (!p1) throw new KeyException("type your passphrase"); pass = p1; }
+    if (id.protected) { if (!p1) throw new KeyException(tr("type your passphrase")); pass = p1; }
   }
-  startMsg(pass ? "Unlocking (a second or two)…" : "Opening…");
+  startMsg(tr(pass ? "Unlocking (a second or two)…" : "Opening…"));
   await nextFrame();
   const n = new Node(store, name, nick, pass, `log-${nick}.json`, { logMaxRows: Number(cfg.log.max_rows) || 5000, logMaxDays: Number(cfg.log.max_days) || 30 });
   n.isNew = newMode;
@@ -579,7 +904,7 @@ function applyProfileFromConfig() {
   saveConfig();
   Protocol.setHardwareLimits(Object.keys(hw.maxPayload).length ? hw.maxPayload : { "*": 255 }, hw.firmwareOverhead);
   try { Protocol.applyProfile(Settings.buildProfile(cfg.radio)); }
-  catch (e) { Protocol.applyProfile(Settings.buildProfile({ region: Regions.DEFAULT_REGION })); sys(`Saved radio settings not usable (${e.message}); using ${Regions.DEFAULT_REGION}.`); }
+  catch (e) { Protocol.applyProfile(Settings.buildProfile({ region: Regions.DEFAULT_REGION })); sys(tr("Saved radio settings not usable ({0}); using {1}.", errText(e), Regions.DEFAULT_REGION)); }
 }
 
 $("#go").onclick = () => begin(true);
@@ -604,7 +929,7 @@ async function begin(withRadio) {
     if (chosen) await connectRadio(chosen);
   } catch (e) {
     node = null;
-    startMsg(e instanceof WrongPassphrase ? "Wrong passphrase" : e instanceof LockedException ? "Type your passphrase" : e.message, "err");
+    startMsg(e instanceof WrongPassphrase ? tr("Wrong passphrase") : e instanceof LockedException ? tr("Type your passphrase") : errText(e), "err");
   } finally { $("#go").disabled = !hasSerial; $("#goOffline").disabled = false; }
 }
 async function knownPort() {
@@ -624,24 +949,24 @@ async function connectRadio(chosen, quiet = false) {
 }
 async function connectRadio0(chosen, quiet) {
   port = chosen;
-  setStatus("Connecting to the radio…");
+  setStatus(tr("Connecting to the radio…"));
   try { link = await SerialLink.open(port, hw.baud); }
   catch (e) {
     link = null; radioState = wantRadio ? "lost" : "none";
-    if (!quiet) sys(`Could not open the radio: ${e.message}. Is another app (or tab) using it?`, "err");
+    if (!quiet) sys(tr("Could not open the radio: {0}. Is another app (or tab) using it?", e.message), "err");
     return false;
   }
   wantRadio = true;
   const radio = makeRadio(hw, link);
   link.onLost = () => radioLost();
   link.start(radio);
-  node.onLog = (s) => sys(s.startsWith("module settings differ") ? "Setting up the radio for TextCast…" : s);
-  setStatus("Checking the radio settings (a few seconds)…");
+  node.onLog = (s) => sys(s.startsWith("module settings differ") ? tr("Setting up the radio for TextCast…") : s);
+  setStatus(tr("Checking the radio settings (a few seconds)…"));
   const problems = await node.start(radio);
   if (!node.radio) return false;                         // unplugged again while checking
   radioState = "on"; radioTries = 0;
-  if (problems.length) sys("The radio did not take all settings: " + problems.join("; "), "err");
-  else sys(`Radio ready: ${Protocol.profile.freqMhz.toFixed(3)} MHz, SF${Protocol.profile.sf}. Say hello!`);
+  if (problems.length) sys(tr("The radio did not take all settings: ") + problems.join("; "), "err");
+  else sys(tr("Radio ready: {0} MHz, SF{1}. Say hello!", Protocol.profile.freqMhz.toFixed(3), Protocol.profile.sf));
   return true;
 }
 let losing = false;
@@ -650,7 +975,7 @@ async function radioLost() {
   losing = true;
   try {
     const l = link; link = null;
-    if (node.radio) sys("Radio unplugged. Plug it back in: TextCast reconnects by itself.", "err");
+    if (node.radio) sys(tr("Radio unplugged. Plug it back in: TextCast reconnects by itself."), "err");
     radioState = "lost";
     await node.detachRadio();
     try { await l?.close(); } catch (e) { /* */ }
@@ -663,7 +988,7 @@ async function autoReconnect() {
   if (!p) return;
   radioTries++;
   if (await connectRadio(p, radioTries > 1)) return;
-  if (radioTries === 3) sys("The radio is plugged in but doesn't answer. Unplug it, wait a moment and plug it in again.", "err");
+  if (radioTries === 3) sys(tr("The radio is plugged in but doesn't answer. Unplug it, wait a moment and plug it in again."), "err");
 }
 async function knownPorts() {
   try { return await navigator.serial.getPorts(); } catch (e) { return []; }
@@ -692,7 +1017,7 @@ function showChat() {
   node.onMsg = (m) => addMsg(m);
   node.onUpdate = (m) => updateMsg(m);
   node.onLookup = (r) => lookupResult(r);
-  node.publicTag = !!cfg.ui.public_tag;
+  node.publicTag = cfg.ui.public_tag !== false;   // nick#TAG unless turned off
   msgs = node.history(400).map((m) => ({ ...m, key: m.row ? "r" + m.row : "s" + (++seq) }));
   renderList(); refreshHeader(); refreshLockbar(); refreshBackupbar();
   if (wideScreen()) openChat("public", false); else showConv(false);
@@ -713,11 +1038,11 @@ function refreshHeader() {
   $("#bReconnect").classList.toggle("hide", !!node.radio || connecting || !hasSerial || radioState === "lost");
   bar.className = node.radio && !connecting ? "on" : !connecting && hasSerial ? "off" : "";
   if (connecting) return;
-  if (!hasSerial) { setStatus("This browser can't use a USB radio: reading only"); return; }
-  if (!node.radio) { setStatus(radioState === "lost" ? "Radio unplugged · plug it back in" : "No radio · plug it in to send"); return; }
+  if (!hasSerial) { setStatus(tr("This browser can't use a USB radio: reading only")); return; }
+  if (!node.radio) { setStatus(tr(radioState === "lost" ? "Radio unplugged · plug it back in" : "No radio · plug it in to send")); return; }
   const s = node.stats();
-  let t = `Radio on · ${p.freqMhz.toFixed(1)} MHz · SF${p.sf}`;
-  if (s.queue) t += ` · ${s.queue} waiting` + (s.waitS > 1 ? ` (about ${Math.ceil(s.waitS)} s)` : "");
+  let t = tr("Radio on · {0} MHz · SF{1}", p.freqMhz.toFixed(1), p.sf);
+  if (s.queue) t += tr(" · {0} waiting", s.queue) + (s.waitS > 1 ? tr(" (about {0} s)", Math.ceil(s.waitS)) : "");
   setStatus(t);
 }
 
@@ -731,7 +1056,7 @@ function avatar(el, ch, type) {
   el.textContent = icon || (name.trim()[0] || "?").toUpperCase();
   el.style.background = t === "public" ? "var(--acc)" : COLORS[h % COLORS.length];
 }
-const title = (ch, t) => (t || node.channelType(ch)) === "public" ? "Public" : node.channelTitle(ch);
+const title = (ch, t) => (t || node.channelType(ch)) === "public" ? tr("Public") : node.channelTitle(ch);
 function contactOf(ch) {
   if (!ch || !ch.startsWith("@") || node.locked) return null;
   return node.keys.contactInfo().find((c) => "@" + c.handle === ch) || null;
@@ -749,12 +1074,12 @@ function unreadOf(ch) {
 }
 function dayLabel(t) {
   const d = new Date(t * 1000), now = new Date();
-  if (d.toDateString() === now.toDateString()) return "Today";
+  if (d.toDateString() === now.toDateString()) return tr("Today");
   const y = new Date(now); y.setDate(now.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return "Yesterday";
-  return d.toLocaleDateString([], { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  if (d.toDateString() === y.toDateString()) return tr("Yesterday");
+  return d.toLocaleDateString(LOCALE(), { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
 }
-const listTime = (t) => (dayLabel(t) === "Today" ? fmtTime(t) : dayLabel(t));
+const listTime = (t) => (dayLabel(t) === tr("Today") ? fmtTime(t) : dayLabel(t));
 
 // -- chat list ------------------------------------------------------------------------------
 function renderList() {
@@ -763,9 +1088,9 @@ function renderList() {
   rows.sort((a, b) => (a.t === "public") ? -1 : (b.t === "public") ? 1
     : (b.last ? b.last.ts : 0) - (a.last ? a.last.ts : 0) || title(a.c, a.t).localeCompare(title(b.c, b.t)));
   const html = rows.map(({ c, t, last, unread }) => {
-    let prev = { public: "Everyone nearby", direct: "Tap to write a private message", group: "Group", own: "Your broadcast channel", follow: "Channel" }[t];
+    let prev = tr({ public: "Everyone nearby", direct: "Tap to write a private message", group: "Group", own: "Your broadcast channel", follow: "Channel" }[t]);
     if (last) {
-      const who = last.direction === "tx" ? (last.kind === "direct" ? tick(last) + " " : "You: ")
+      const who = last.direction === "tx" ? (last.kind === "direct" ? tick(last) + " " : tr("You: "))
         : (t === "public" || t === "group") && last.sender ? `${last.sender}: ` : "";
       prev = who + last.text;
     }
@@ -773,7 +1098,7 @@ function renderList() {
       `<div class="l1"><b>${esc(title(c, t))}</b><small>${last ? esc(listTime(last.ts)) : ""}</small></div>` +
       `<div class="l2"><span>${esc(prev)}</span>${unread ? `<i class="badge">${unread}</i>` : ""}</div></div></div>`;
   }).join("");
-  const me = node.locked ? "" : `<div class="listnote">Your number: <b>${esc(Numbers.format(node.number))}</b><br>Press ＋ and type a friend's number to chat privately.</div>`;
+  const me = node.locked ? "" : `<div class="listnote">${tr("Your number:")} <b>${esc(Numbers.format(node.number))}</b><br>${tr("Press ＋ and type a friend's number to chat privately.")}</div>`;
   $("#chatList").innerHTML = html + (rows.length <= 1 ? me : "");
   $("#chatList").querySelectorAll(".ci").forEach((el) => {
     const c = el.dataset.c;
@@ -810,14 +1135,14 @@ function closeChat() { view = null; showConv(false); renderList(); }
 $("#bBack").onclick = () => (history.state && history.state.chat ? history.back() : closeChat());
 window.addEventListener("popstate", () => { if (!wideScreen() && view) closeChat(); });
 function subtitle(ch, t) {
-  if (t === "public") return "Everyone nearby can read";
+  if (t === "public") return tr("Everyone nearby can read");
   if (t === "direct") {
     const c = contactOf(ch);
-    return "🔒 Private" + (c ? " · " + Numbers.format(c.number) : "");
+    return tr("🔒 Private") + (c ? " · " + Numbers.format(c.number) : "");
   }
-  if (t === "group") { const g = node.keys.listing().find(([l]) => l === ch); return "🔒 Group" + (g ? " · " + g[2].replace(/^members: /, "") : ""); }
-  if (t === "own") return "Your channel · you post, followers read";
-  if (t === "follow") { const g = node.keys.listing().find(([l]) => l === ch); return "Channel " + (g ? g[2] : ""); }
+  if (t === "group") { const g = node.keys.listing().find(([l]) => l === ch); return tr("🔒 Group") + (g ? " · " + g[2].replace(/^members: /, "") : ""); }
+  if (t === "own") return tr("Your channel · you post, followers read");
+  if (t === "follow") { const g = node.keys.listing().find(([l]) => l === ch); return tr("Channel ") + (g ? g[2] : ""); }
   return "";
 }
 $("#cWho").onclick = () => showInfo(view);
@@ -828,23 +1153,25 @@ function bubble(m) {
   if (m.sys) return `<div class="sys ${m.cls || ""}"><span>${esc(m.text)}</span></div>`;
   const tx = m.direction === "tx", t = node.channelType(view);
   const dim = ["undecoded", "locked", "pending", "unverified"].includes(m.kind);
-  const name = !tx && (t === "public" || t === "group") ? `<div class="nm">${esc(m.sender || "?")}${m.verified && !m.group ? " ✓" : ""}</div>` : "";
+  const who = m.sender || (m.kind === "raw" ? tr("unknown device") : "?");
+  const other = m.kind === "raw" ? ` <span class="mut" style="font-weight:normal">· ${tr("not TextCast")}</span>` : "";
+  const name = !tx && (t === "public" || t === "group") ? `<div class="nm">${esc(who)}${m.verified && !m.group ? " ✓" : ""}${other}</div>` : "";
   let det = [];
   if (!tx && m.rssi !== null && m.rssi !== undefined) det.push(`${m.rssi} dBm` + (m.snr !== null && m.snr !== undefined ? ` · SNR ${m.snr}` : ""));
-  if (m.size) det.push(`${m.size} bytes`);
-  if (m.kind === "signed") det.push("signed");
-  return `<div class="b${tx ? " tx" : ""}${dim ? " dim" : ""}" data-k="${m.key}" title="Tap for details">${name}<div class="t">${esc(m.text)}</div>` +
+  if (m.size) det.push(tr("{0} bytes", m.size));
+  if (m.kind === "signed") det.push(tr("signed"));
+  return `<div class="b${tx ? " tx" : ""}${dim ? " dim" : ""}" data-k="${m.key}" title="${tr("Tap for details")}">${name}<div class="t">${esc(m.text)}</div>` +
     `<div class="ft">${fmtTime(m.ts)}${tx ? " " + statusHtml(m) : ""}</div><div class="det hide">${esc(det.join(" · "))}</div></div>`;
 }
 // sent: 🕓 sending → ✓ sent → ✓✓ delivered (private messages: their device confirmed)
 function statusHtml(m) {
   const direct = m.kind === "direct";
   switch (m.status) {
-    case "queued": return '<span title="Sending">🕓</span>';
-    case "sent": return '<span title="Sent by your radio">✓</span>';
-    case "delivered": return '<span class="ok" title="Delivered: their device confirmed">✓✓</span>';
-    case "unconfirmed": return `✓ · <span class="warn">not delivered</span> · <a href="#" class="resend" data-k="${m.key}">Resend</a>`;
-    case "failed": return '<span class="err">! not sent</span>' + (direct ? ` · <a href="#" class="resend" data-k="${m.key}">Resend</a>` : "");
+    case "queued": return `<span title="${tr("Sending")}">🕓</span>`;
+    case "sent": return `<span title="${tr("Sent by your radio")}">✓</span>`;
+    case "delivered": return `<span class="ok" title="${tr("Delivered: their device confirmed")}">✓✓</span>`;
+    case "unconfirmed": return `✓ · <span class="warn" title="${tr("TextCast sends it again by itself when it hears them")}">${tr("not delivered")}</span> · <a href="#" class="resend" data-k="${m.key}">${tr("Resend")}</a>`;
+    case "failed": return `<span class="err">${tr("! not sent")}</span>` + (direct ? ` · <a href="#" class="resend" data-k="${m.key}">${tr("Resend")}</a>` : "");
     default: return "";
   }
 }
@@ -854,8 +1181,8 @@ $("#feed").addEventListener("click", (e) => {
     e.preventDefault();
     const m = msgs.find((x) => x.key === a.dataset.k);
     if (!m) return;
-    if (!node.radio) { sys("Plug the radio in first.", "err"); return; }
-    try { node.resend(m); } catch (err) { sys(err.message, "err"); }
+    if (!node.radio) { sys(tr("Plug the radio in first."), "err"); return; }
+    try { node.resend(m); } catch (err) { sys(errText(err), "err"); }
     return;
   }
   const b = e.target.closest(".b");
@@ -863,9 +1190,9 @@ $("#feed").addEventListener("click", (e) => {
 });
 function introHtml() {
   const t = node.channelType(view), n = esc(title(view, t));
-  if (t === "direct") return `<div class="intro">🔒 Messages to ${n} are private: only ${n}'s device can read them.<br>✓✓ means ${n}'s device got the message.</div>`;
-  if (t === "public") return `<div class="intro">📢 Everyone within radio range can read what you write here.</div>`;
-  if (t === "group") return `<div class="intro">🔒 Only members of ${n} can read messages here.</div>`;
+  if (t === "direct") return `<div class="intro">${tr("🔒 Messages to {0} are private: only {0}'s device can read them.", n)}<br>${tr("✓✓ means {0}'s device got the message.", n)}</div>`;
+  if (t === "public") return `<div class="intro">${tr("📢 Everyone within radio range can read what you write here.")}</div>`;
+  if (t === "group") return `<div class="intro">${tr("🔒 Only members of {0} can read messages here.", n)}</div>`;
   return "";
 }
 function renderFeed() {
@@ -919,11 +1246,11 @@ function updateCount() {
   const t = $("#text").value;
   const n = node.byteCount(view, t), max = node.maxBytes;
   const kind = node.channelType(view);
-  $("#text").placeholder = kind === "direct" ? `Private message` : kind === "public" ? "Message everyone nearby" : "Message";
+  $("#text").placeholder = tr(kind === "direct" ? "Private message" : kind === "public" ? "Message everyone nearby" : "Message");
   const c = $("#count");
-  c.textContent = t.trim() && n > max * 0.7 ? `${n} / ${max} bytes` : "";
+  c.textContent = t.trim() && n > max * 0.7 ? tr("{0} / {1} bytes", n, max) : "";
   c.className = n > max ? "over" : "";
-  $("#barMsg").textContent = n > max ? "Too long for one radio message" : "";
+  $("#barMsg").textContent = n > max ? tr("Too long for one radio message") : "";
   $("#bSend").disabled = n > max;
 }
 $("#text").addEventListener("input", updateCount);
@@ -932,7 +1259,7 @@ $("#bSend").onclick = sendNow;
 function sendNow() {
   const t = $("#text").value.trim();
   if (!t || !view) return;
-  if (!node.radio) { $("#barMsg").textContent = hasSerial ? "Plug the radio in first" : "This browser can't use the radio"; return; }
+  if (!node.radio) { $("#barMsg").textContent = tr(hasSerial ? "Plug the radio in first" : "This browser can't use the radio"); return; }
   try {
     const m = node.send(view, t.replace(/\s*\n\s*/g, " "));
     $("#text").value = "";
@@ -940,7 +1267,7 @@ function sendNow() {
     updateCount();
     refreshHeader();
   } catch (e) {
-    $("#barMsg").textContent = e instanceof PayloadTooLong ? "Too long for one radio message: shorten it." : e.message;
+    $("#barMsg").textContent = e instanceof PayloadTooLong ? tr("Too long for one radio message: shorten it.") : errText(e);
   }
   $("#text").focus();
 }
@@ -967,10 +1294,10 @@ $("#addFind").onclick = () => {
     const r = node.lookup($("#addNum").value);
     if (r.status === "known") { $("#dNew").close(); openChat(r.channel); return; }
     lookingFor = r.number;
-    $("#addStatus").innerHTML = `<span class="spin"></span>Looking for ${esc(Numbers.format(r.number))} nearby…`;
+    $("#addStatus").innerHTML = `<span class="spin"></span>${esc(tr("Looking for {0} nearby…", Numbers.format(r.number)))}`;
     $("#addFind").disabled = true;
   } catch (e) {
-    const msg = e instanceof KeyException && !node.radio ? "Plug the radio in first: the search goes over the radio." : e.message;
+    const msg = e instanceof KeyException && !node.radio ? tr("Plug the radio in first: the search goes over the radio.") : errText(e);
     $("#addStatus").innerHTML = `<span class="err">${esc(msg[0].toUpperCase() + msg.slice(1))}.</span>`.replace("..", ".");
   }
 };
@@ -985,10 +1312,10 @@ function lookupResult(r) {
     $("#addName").focus(); $("#addName").select();
   } else if (r.status === "conflict") {
     $("#addFound").classList.add("hide");
-    $("#addStatus").innerHTML = `<span class="err">⚠ Two different devices answered for this number (${esc(r.nick)}). Someone may be pretending. Add the person with their identity string instead.</span>`;
+    $("#addStatus").innerHTML = `<span class="err">${esc(tr("⚠ Two different devices answered for this number ({0}). Someone may be pretending. Add the person with their identity string instead.", r.nick))}</span>`;
     lookingFor = null;
   } else {
-    $("#addStatus").innerHTML = `<span class="warn">Nobody answered for ${esc(Numbers.format(r.number))}.</span> Check the number. They need TextCast open with the radio plugged in, and to be within range.`;
+    $("#addStatus").innerHTML = `<span class="warn">${esc(tr("Nobody answered for {0}.", Numbers.format(r.number)))}</span>${esc(tr(" Check the number. They need TextCast open with the radio plugged in, and to be within range."))}`;
     lookingFor = null;
   }
 }
@@ -999,37 +1326,37 @@ $("#addGo").onclick = () => {
     lookingFor = null;
     $("#dNew").close();
     renderList(); openChat(ch);
-  } catch (e) { $("#addStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; $("#addFound").classList.add("hide"); }
+  } catch (e) { $("#addStatus").innerHTML = `<span class="err">${esc(errText(e))}</span>`; $("#addFound").classList.add("hide"); }
 };
 function kMsg(html) { $("#kMsg").innerHTML = html; }
 $("#kAdd").onclick = () => {
   const v = $("#kVal").value.trim();
-  if (!v) { kMsg(`<p class="small err">Paste a string first.</p>`); return; }
+  if (!v) { kMsg(`<p class="small err">${tr("Paste a string first.")}</p>`); return; }
   try {
     const [label, type] = node.keyAdd(v);
     const ch = type === "contact" ? "@" + TextCast.Ids.parseLid(v)[0] : label;
     $("#dNew").close(); renderList(); openChat(ch);
-    if (type === "group") sys(`You joined ${label}.` + (node.radio ? " The members' devices now know you." : ""));
-  } catch (e) { kMsg(`<p class="small err">${esc(e.message)}</p>`); }
+    if (type === "group") sys(tr("You joined {0}.", label) + (node.radio ? tr(" The members' devices now know you.") : ""));
+  } catch (e) { kMsg(`<p class="small err">${esc(errText(e))}</p>`); }
 };
 $("#kNewGroup").onclick = () => {
   const v = $("#gName").value.trim();
-  if (!v) { kMsg(`<p class="small err">Type a name for the group.</p>`); return; }
+  if (!v) { kMsg(`<p class="small err">${tr("Type a name for the group.")}</p>`); return; }
   try {
     const s = node.keyNewGroup(v);
     renderList();
-    kMsg(`<p class="small ok">Group ${esc(v)} created. Send this invite to the members (in person or by another app):</p>` +
-      `<div class="share">${esc(s)}</div><div class="row2"><button class="ghost" id="copyInvite">Copy invite</button><button id="openGroup">Open group</button></div>`);
+    kMsg(`<p class="small ok">${esc(tr("Group {0} created. Send this invite to the members (in person or by another app):", v))}</p>` +
+      `<div class="share">${esc(s)}</div><div class="row2"><button class="ghost" id="copyInvite">${tr("Copy invite")}</button><button id="openGroup">${tr("Open group")}</button></div>`);
     $("#copyInvite").onclick = () => copy(s, $("#copyInvite"));
     $("#openGroup").onclick = () => { $("#dNew").close(); openChat(v); };
-  } catch (e) { kMsg(`<p class="small err">${esc(e.message)}</p>`); }
+  } catch (e) { kMsg(`<p class="small err">${esc(errText(e))}</p>`); }
 };
 function copy(text, btn) {
-  navigator.clipboard?.writeText(text).then(() => { const o = btn.textContent; btn.textContent = "Copied"; setTimeout(() => (btn.textContent = o), 1200); }, () => {});
+  navigator.clipboard?.writeText(text).then(() => { const o = btn.textContent; btn.textContent = tr("Copied"); setTimeout(() => (btn.textContent = o), 1200); }, () => {});
 }
 function confirmBtn(btn, fn, label) {
   if (btn.dataset.armed) { fn(); return; }
-  btn.dataset.armed = "1"; const o = btn.textContent; btn.textContent = label || "Sure?";
+  btn.dataset.armed = "1"; const o = btn.textContent; btn.textContent = label || tr("Sure?");
   setTimeout(() => { delete btn.dataset.armed; btn.textContent = o; }, 3000);
 }
 
@@ -1041,28 +1368,29 @@ function showInfo(ch) {
   if (t === "direct") {
     const c = contactOf(ch);
     h += `<div class="num" style="font-size:20px;margin-top:6px">${esc(c ? Numbers.format(c.number) : "")}</div>` +
-      `<p class="small center ${c && c.verified ? "ok" : "warn"}">${c && c.verified ? "✓ Added with their identity string" : "Added by number. To be sure it's really them, check the number with them."}</p>` +
-      `<p class="small mut center">Their name on the radio: ${esc(ch.slice(1))}</p>` +
-      `<h3>Name</h3><div class="addrow"><input id="iName" value="${n}" maxlength="32"><button class="ghost" id="iRename">Save</button></div>` +
-      `<div class="row2"><button class="danger" id="iDel">Delete contact</button></div>`;
+      `<p class="small center ${c && c.verified ? "ok" : "warn"}">${tr(c && c.verified ? "✓ Added with their identity string" : "Added by number. To be sure it's really them, check the number with them.")}</p>` +
+      `<p class="small mut center">${esc(tr("Their name on the radio: {0}", ch.slice(1)))}</p>` +
+      `<h3>${tr("Name")}</h3><div class="addrow"><input id="iName" value="${n}" maxlength="32"><button class="ghost" id="iRename">${tr("Save")}</button></div>` +
+      `<div class="row2"><button class="danger" id="iDel">${tr("Delete contact")}</button></div>`;
   } else if (t === "public") {
-    h += `<p class="small">Everyone within radio range, with TextCast on the same settings, reads the Public chat. Don't write anything private here: use a private chat (＋ and their number).</p>` +
-      `<p class="small mut">You appear as <b>${esc(node.callsign || "")}</b>.</p>`;
+    h += `<p class="small">${tr("Everyone within radio range, with TextCast on the same settings, reads the Public chat. Don't write anything private here: use a private chat (＋ and their number).")}</p>` +
+      `<p class="small mut">${esc(tr("You appear as {0}.", node.callsign || ""))}</p>` +
+      `<p class="small mut">${esc(tr("Other LoRa devices can join Public too, without TextCast: same radio settings, and the text sent as 0x00 + \"nick: text\"."))}</p>`;
   } else {
     const g = node.keys.listing().find(([l]) => l === ch);
     h += `<p class="small mut center">${esc(g ? g[2] : "")}</p>`;
     if (t !== "follow") {
-      h += `<h3>${t === "group" ? "Invite people" : "Followers need this string"}</h3><div class="share" id="iShare">${esc(node.keyShare(ch))}</div><button class="ghost" id="iCopy">Copy</button>`;
+      h += `<h3>${tr(t === "group" ? "Invite people" : "Followers need this string")}</h3><div class="share" id="iShare">${esc(node.keyShare(ch))}</div><button class="ghost" id="iCopy">${tr("Copy")}</button>`;
     }
-    h += `<div class="row2"><button class="danger" id="iDel">${t === "group" ? "Leave group" : t === "own" ? "Delete channel" : "Unfollow"}</button></div>`;
+    h += `<div class="row2"><button class="danger" id="iDel">${tr(t === "group" ? "Leave group" : t === "own" ? "Delete channel" : "Unfollow")}</button></div>`;
   }
-  $("#iTitle").textContent = t === "direct" ? "Contact" : t === "public" ? "Public" : t === "group" ? "Group" : "Channel";
+  $("#iTitle").textContent = tr(t === "direct" ? "Contact" : t === "public" ? "Public" : t === "group" ? "Group" : "Channel");
   $("#iBody").innerHTML = h;
   avatar($("#iAv"), ch, t);
   $("#iCopy") && ($("#iCopy").onclick = () => copy($("#iShare").textContent, $("#iCopy")));
   $("#iRename") && ($("#iRename").onclick = () => {
     try { node.keys.renameContact(ch.slice(1), $("#iName").value); $("#dInfo").close(); renderList(); openChat(ch, false); }
-    catch (e) { $("#iName").setCustomValidity(e.message); $("#iName").reportValidity(); }
+    catch (e) { $("#iName").setCustomValidity(errText(e)); $("#iName").reportValidity(); }
   });
   $("#iDel") && ($("#iDel").onclick = (e) => confirmBtn(e.target, () => {
     if (t === "direct") node.contactDel(ch.slice(1)); else node.keyDelete(ch);
@@ -1079,7 +1407,7 @@ $("#bSettings").onclick = () => {
     $("#myLid").textContent = node.keys.lid();
     $("#myFp").textContent = node.keys.fingerprint();
     $("#sFind").checked = node.keys.findable;
-  } else { $("#myNumber").textContent = "🔒"; $("#myLid").textContent = "Unlock first."; }
+  } else { $("#myNumber").textContent = "🔒"; $("#myLid").textContent = tr("Unlock first."); }
   $("#hHandle").textContent = node.nick;
   $("#sAv").textContent = (node.nick || "?")[0].toUpperCase();
   $("#sAv").style.background = "var(--acc)";
@@ -1092,24 +1420,24 @@ $("#bSettings").onclick = () => {
 };
 $("#copyNum").onclick = () => copy(Numbers.format(node.number), $("#copyNum"));
 $("#copyLid").onclick = () => copy($("#myLid").textContent, $("#copyLid"));
-$("#sFind").onchange = () => { try { node.setFindable($("#sFind").checked); } catch (e) { $("#mMsg").textContent = e.message; } };
+$("#sFind").onchange = () => { try { node.setFindable($("#sFind").checked); } catch (e) { $("#mMsg").textContent = errText(e); } };
 $("#bAdvanced").onclick = () => { $("#dSettings").close(); openAdvanced(); };
 function openAdvanced() {
   const p = Protocol.profile;
   $("#aRadio").textContent = `${p.freqMhz.toFixed(3)} MHz · SF${p.sf} · ${p.bwHz / 1000} kHz · ${p.txPowerDbm} dBm`;
   $("#mTag").checked = node.publicTag;
-  $("#mFw").textContent = node.radio ? `${hw.description} · firmware ${node.firmware}` : "not connected";
+  $("#mFw").textContent = node.radio ? tr("{0} · firmware {1}", hw.description, node.firmware) : tr("not connected");
   $("#mInstall").textContent = installHint();
   $("#aMsg").innerHTML = "";
   renderKeys();
   $("#dAdvanced").showModal();
 }
 function renderKeys() {
-  if (node.locked) { $("#kList").innerHTML = `<p class="small mut">Unlock first.</p>`; return; }
+  if (node.locked) { $("#kList").innerHTML = `<p class="small mut">${tr("Unlock first.")}</p>`; return; }
   const rows = node.keys.listing().map(([label, type, desc]) =>
-    `<div class="krow"><div class="k"><b>${type === "group" ? "👥" : type === "own" ? "📣" : "📻"} ${esc(label)}</b><small>${esc(type === "group" ? "group · " + desc : type === "own" ? "your channel: you post, followers read" : "channel " + desc)}</small></div>` +
-    `<button class="ghost" data-open="${esc(label)}">Open</button><button class="danger" data-del="${esc(label)}">Delete</button></div>`);
-  $("#kList").innerHTML = rows.length ? rows.join("") : `<p class="small mut">None yet. Create a group with ＋ on the chat list.</p>`;
+    `<div class="krow"><div class="k"><b>${type === "group" ? "👥" : type === "own" ? "📣" : "📻"} ${esc(label)}</b><small>${esc(type === "group" ? tr("group · ") + desc : type === "own" ? tr("your channel: you post, followers read") : tr("channel ") + desc)}</small></div>` +
+    `<button class="ghost" data-open="${esc(label)}">${tr("Open")}</button><button class="danger" data-del="${esc(label)}">${tr("Delete")}</button></div>`);
+  $("#kList").innerHTML = rows.length ? rows.join("") : `<p class="small mut">${tr("None yet. Create a group with ＋ on the chat list.")}</p>`;
   $("#kList").querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { $("#dAdvanced").close(); openChat(b.dataset.open); }));
   $("#kList").querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => confirmBtn(b, () => {
     node.keyDelete(b.dataset.del); if (view === b.dataset.del) view = null; renderKeys(); renderList();
@@ -1121,26 +1449,26 @@ $("#kNewStream").onclick = () => {
   try {
     const s = node.keyNewStream(v);
     $("#sName").value = ""; renderKeys(); renderList();
-    $("#aMsg").innerHTML = `<p class="small ok">Channel ${esc(v)} created. Followers need this string:</p><div class="share">${esc(s)}</div>`;
-  } catch (e) { $("#aMsg").innerHTML = `<p class="small err">${esc(e.message)}</p>`; }
+    $("#aMsg").innerHTML = `<p class="small ok">${esc(tr("Channel {0} created. Followers need this string:", v))}</p><div class="share">${esc(s)}</div>`;
+  } catch (e) { $("#aMsg").innerHTML = `<p class="small err">${esc(errText(e))}</p>`; }
 };
 $("#bLog").onclick = () => {
   $("#dAdvanced").close();
   const rows = msgs.filter((m) => !m.sys).slice(-300).reverse().map((m) => {
-    const where = m.channel === "other" ? "not for you" : m.channel === "public" ? "public" : title(m.channel);
+    const where = m.channel === "other" ? tr("not for you") : m.channel === "public" ? tr("public") : title(m.channel);
     const sig = m.rssi !== null && m.rssi !== undefined ? ` · ${m.rssi} dBm` + (m.snr !== null && m.snr !== undefined ? ` · SNR ${m.snr}` : "") : "";
-    return `<div class="logrow"><div class="mut">${esc(dayLabel(m.ts))} ${fmtTime(m.ts)} · ${m.direction === "tx" ? "sent" : "heard"} · ${esc(m.kind)} · ${esc(where)}${sig} · ${m.size || 0} B</div>` +
+    return `<div class="logrow"><div class="mut">${esc(dayLabel(m.ts))} ${fmtTime(m.ts)} · ${tr(m.direction === "tx" ? "sent" : "heard")} · ${esc(m.kind)} · ${esc(where)}${sig} · ${m.size || 0} B</div>` +
       `<div>${m.sender && m.direction === "rx" ? `<b>${esc(m.sender)}</b> ` : ""}${esc(m.text)}</div></div>`;
   });
-  $("#logBody").innerHTML = rows.join("") || `<p class="small mut">Nothing heard yet.</p>`;
+  $("#logBody").innerHTML = rows.join("") || `<p class="small mut">${tr("Nothing heard yet.")}</p>`;
   $("#dLog").showModal();
 };
 $("#mTag").onchange = () => { node.publicTag = $("#mTag").checked; cfg.ui.public_tag = node.publicTag; saveConfig(); updateCount(); };
 $("#mNotify").onchange = async () => {
   if ($("#mNotify").checked) {
-    if (!("Notification" in window)) { $("#mMsg").textContent = "This browser can't show notifications."; $("#mNotify").checked = false; return; }
+    if (!("Notification" in window)) { $("#mMsg").textContent = tr("This browser can't show notifications."); $("#mNotify").checked = false; return; }
     const r = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-    if (r !== "granted") { $("#mNotify").checked = false; $("#mMsg").textContent = "Notifications are blocked for this page in the browser settings."; return; }
+    if (r !== "granted") { $("#mNotify").checked = false; $("#mMsg").textContent = tr("Notifications are blocked for this page in the browser settings."); return; }
   }
   cfg.ui.notify = $("#mNotify").checked; saveConfig();
 };
@@ -1148,19 +1476,19 @@ $("#mSound").onchange = () => { cfg.ui.sound = $("#mSound").checked; saveConfig(
 $("#mExport").onclick = () => { $("#exportBox").classList.toggle("hide"); $("#ePass").focus(); };
 $("#eGo").onclick = async () => {
   const a = $("#ePass").value, b = $("#ePass2").value;
-  if (a.length < 8) { $("#mMsg").innerHTML = `<span class="err">At least 8 characters.</span>`; return; }
-  if (a !== b) { $("#mMsg").innerHTML = `<span class="err">The two passphrases differ.</span>`; return; }
-  $("#mMsg").textContent = "Encrypting…"; await nextFrame();
+  if (a.length < 4) { $("#mMsg").innerHTML = `<span class="err">${tr("At least 4 characters.")}</span>`; return; }
+  if (a !== b) { $("#mMsg").innerHTML = `<span class="err">${tr("The two passphrases differ.")}</span>`; return; }
+  $("#mMsg").textContent = tr("Encrypting…"); await nextFrame();
   try {
     const blob = node.keys.exportBlob(a);
     const url = URL.createObjectURL(new Blob([blob], { type: "application/octet-stream" }));
     const el = document.createElement("a"); el.href = url; el.download = `${node.nick}.ltid`; el.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     $("#ePass").value = $("#ePass2").value = "";
-    $("#mMsg").innerHTML = `<span class="ok">Saved ${esc(node.nick)}.ltid. Keep it somewhere safe; it opens in any TextCast app with this passphrase.</span>`;
+    $("#mMsg").innerHTML = `<span class="ok">${esc(tr("Saved {0}.ltid. Keep it somewhere safe; it opens in any TextCast app with this passphrase.", node.nick))}</span>`;
     cfg.ui.backed_up = Object.assign(cfg.ui.backed_up || {}, { [node.nick]: Date.now() }); saveConfig();
     refreshBackupbar();
-  } catch (e) { $("#mMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  } catch (e) { $("#mMsg").innerHTML = `<span class="err">${esc(errText(e))}</span>`; }
 };
 $("#mClear").onclick = (e) => confirmBtn(e.target, () => {
   node.log.clear(); msgs = []; renderFeed(); renderList(); $("#dAdvanced").close();
@@ -1207,7 +1535,7 @@ function notifyMsg(m) {
   if (!cfg.ui.notify || !("Notification" in window) || Notification.permission !== "granted") return;
   const priv = PRIVATE.includes(m.kind);
   const t = m.kind === "direct" ? `🔒 ${m.sender}` : priv ? `🔒 ${m.channel}` : (m.sender || "TextCast");
-  const body = m.kind === "direct" ? "New private message" : priv ? `New message from ${m.sender || "someone"}` : m.text;       // private text stays off the screen
+  const body = m.kind === "direct" ? tr("New private message") : priv ? tr("New message from {0}", m.sender || tr("someone")) : m.text;       // private text stays off the screen
   try {
     const n = new Notification(t, { body, tag: "textcast", icon: "icons/icon-192.png" });
     n.onclick = () => { window.focus(); if (m.channel && m.channel !== "other") openChat(m.channel); n.close(); };
@@ -1218,7 +1546,7 @@ function notifyMsg(m) {
 function refreshLockbar() {
   $("#lockbar").classList.toggle("hide", !node.locked);
   const n = msgs.filter((m) => m.kind === "pending").length;
-  $("#lockCount").textContent = n ? ` · ${n} private message${n > 1 ? "s" : ""} waiting` : "";
+  $("#lockCount").textContent = n ? tr(n > 1 ? " · {0} private messages waiting" : " · {0} private message waiting", n) : "";
 }
 $("#bLock").onclick = () => {
   try {
@@ -1227,18 +1555,18 @@ $("#bLock").onclick = () => {
     msgs = msgs.filter((m) => !PRIVATE.includes(m.kind));
     if (view && view !== "public") { view = null; if (wideScreen()) openChat("public", false); else closeChat(); }
     renderList(); renderFeed(); refreshLockbar(); refreshBackupbar(); $("#unlockPass").focus();
-  } catch (e) { sys(e.message, "err"); }
+  } catch (e) { sys(errText(e), "err"); }
 };
 $("#bUnlock").onclick = doUnlock;
 $("#unlockPass").addEventListener("keydown", (e) => { if (e.key === "Enter") doUnlock(); });
 async function doUnlock() {
-  $("#unlockMsg").textContent = "Unlocking…"; await nextFrame();
+  $("#unlockMsg").textContent = tr("Unlocking…"); await nextFrame();
   try {
     node.unlock($("#unlockPass").value);
     $("#unlockPass").value = ""; $("#unlockMsg").textContent = "";
     msgs = node.history(400).map((m) => ({ ...m, key: m.row ? "r" + m.row : "s" + (++seq) }));
     renderList(); renderFeed(); refreshLockbar(); refreshBackupbar();
-  } catch (e) { $("#unlockMsg").textContent = e instanceof WrongPassphrase ? "Wrong passphrase" : e.message; }
+  } catch (e) { $("#unlockMsg").textContent = e instanceof WrongPassphrase ? tr("Wrong passphrase") : errText(e); }
 }
 
 // ===================================== radio settings =====================================
@@ -1261,13 +1589,13 @@ function radioFields() {
 }
 function radioPreview() {
   const pr = Regions.PRESETS[$("#rRegion").value];
-  $("#rNote").textContent = pr ? pr.note : "Your own settings.";
+  $("#rNote").textContent = pr ? pr.note : tr("Your own settings.");
   try {
     const p = Settings.buildProfile(radioFields());
-    $("#rPreview").innerHTML = `<b>${esc(p.name)}</b>: up to <b>${p.maxPayload} bytes</b> per message, ${Math.round(Protocol.airtimeMs(p.maxPayload, p))} ms on air.`;
+    $("#rPreview").innerHTML = `<b>${esc(p.name)}</b>: ${esc(tr("up to {0} bytes per message, {1} ms on air.", p.maxPayload, Math.round(Protocol.airtimeMs(p.maxPayload, p))))}`;
     $("#rApply").disabled = false;
     return p;
-  } catch (e) { $("#rPreview").innerHTML = `<span class="err">${esc(e.message)}</span>`; $("#rApply").disabled = true; return null; }
+  } catch (e) { $("#rPreview").innerHTML = `<span class="err">${esc(errText(e))}</span>`; $("#rApply").disabled = true; return null; }
 }
 ["#rFreq", "#rPower", "#rPre", "#rDwell", "#rDuty"].forEach((s) => ($(s).oninput = radioPreview));
 ["#rSf", "#rBw", "#rCr"].forEach((s) => ($(s).onchange = radioPreview));
@@ -1275,14 +1603,14 @@ $("#rRegion").onchange = () => { const r = $("#rRegion").value; if (r in Regions
 $("#rDefaults").onclick = () => { const r = $("#rRegion").value in Regions.PRESETS ? $("#rRegion").value : Regions.DEFAULT_REGION; fillRadio(Settings.profileFields(Settings.buildProfile({ region: r }))); };
 $("#rApply").onclick = async () => {
   const p = radioPreview(); if (!p) return;
-  $("#rApply").disabled = true; $("#rMsg").textContent = node.radio ? "Applying to the radio (about 8 seconds)…" : "Saved.";
+  $("#rApply").disabled = true; $("#rMsg").textContent = tr(node.radio ? "Applying to the radio (about 8 seconds)…" : "Saved.");
   try {
     const problems = await node.reconfigure(p);
     Object.assign(cfg.radio, radioFields()); saveConfig();
-    $("#rMsg").innerHTML = problems.length ? `<span class="err">The radio did not take: ${esc(problems.join("; "))}</span>` : `<span class="ok">Done.</span>`;
-    sys(`Radio set to ${p.freqMhz.toFixed(3)} MHz SF${p.sf} ${p.bwHz / 1000} kHz, ${p.txPowerDbm} dBm.`);
+    $("#rMsg").innerHTML = problems.length ? `<span class="err">${esc(tr("The radio did not take: {0}", problems.join("; ")))}</span>` : `<span class="ok">${tr("Done.")}</span>`;
+    sys(tr("Radio set to {0} MHz SF{1} {2} kHz, {3} dBm.", p.freqMhz.toFixed(3), p.sf, p.bwHz / 1000, p.txPowerDbm));
     updateCount(); refreshHeader();
-  } catch (e) { $("#rMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  } catch (e) { $("#rMsg").innerHTML = `<span class="err">${esc(errText(e))}</span>`; }
   $("#rApply").disabled = false;
 };
 // ===================================== offline and install =====================================
@@ -1292,7 +1620,7 @@ if (served && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
   let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (hadController && node) sys("A new version of TextCast is ready. It will be used the next time you open it.");
+    if (hadController && node) sys(tr("A new version of TextCast is ready. It will be used the next time you open it."));
     hadController = true;
   });
 }
@@ -1300,21 +1628,28 @@ window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); inst
 window.addEventListener("appinstalled", () => { installPrompt = null; showInstall(); });
 const standalone = () => matchMedia("(display-mode: standalone)").matches;
 function installHint() {
-  if (standalone()) return "Running as an installed app.";
-  if (!served) return "Opened from a file: it works offline. To install TextCast as an app, open it from its web address.";
-  if (installPrompt) return "You can install TextCast as an app (button on the start screen).";
-  return "Works offline after this visit. In Chrome or Edge you can install it from the address bar.";
+  if (standalone()) return tr("Running as an installed app.");
+  if (!served) return tr("Opened from a file: it works offline. To install TextCast as an app, open it from its web address.");
+  if (installPrompt) return tr("You can install TextCast as an app (button on the start screen).");
+  return tr("Works offline after this visit. In Chrome or Edge you can install it from the address bar.");
 }
 function showInstall() {
   let b = $("#installBtn");
   if (!installPrompt || standalone()) { if (b) b.remove(); return; }
   if (!b) {
-    $("#start .row2").insertAdjacentHTML("beforeend", `<button class="ghost" id="installBtn">Install app</button>`);
+    $("#start .row2").insertAdjacentHTML("beforeend", `<button class="ghost" id="installBtn">${tr("Install app")}</button>`);
     b = $("#installBtn");
     b.onclick = async () => { const p = installPrompt; installPrompt = null; b.remove(); await p.prompt(); };
   }
 }
 
+document.querySelectorAll(".langSel").forEach((sel) => (sel.onchange = () => {
+  cfg.ui.lang = sel.value; saveConfig();
+  setLang(sel.value);
+  if (node) { renderList(); renderFeed(); refreshHeader(); refreshLockbar(); updateCount(); if (view) openChat(view, false); }
+  else fillStart();
+}));
+setLang(cfg.ui.lang || ((navigator.language || "").toLowerCase().startsWith("vi") ? "vi" : "en"));
 fillStart();
 </script>
 </body>

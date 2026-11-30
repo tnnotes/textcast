@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.0
+
+- **Vietnamese** in all three apps (web, Android, terminal), switchable in
+  Settings; the first time each app follows the device's language.
+- **Resend when back in range:** a private message that got no ✓✓ is sent
+  again automatically when TextCast next hears that person (at most 3 times,
+  30 s / 1 min / 2 min apart, for up to a day). Never shown twice.
+- **Soft listen-before-talk:** after hearing a packet (or while one is
+  arriving), a frame waits 0.5 s plus a new random 0–2 s, so replies and
+  receipts are not stepped on. Never held more than 10 s.
+- **Public open to other boards:** text from LoRa boards without TextCast is
+  shown in Public, marked "not TextCast" (see the user guide for the format).
+  Public names now carry the tag (`Lan#K7QX: hi`), the same handle as in groups
+  and private chats; switch it off with `--plain-name` or in Advanced (web).
+- **Passphrase:** at least 4 characters (was 8). Longer is safer, see
+  [docs/SECURITY.md](docs/SECURITY.md).
+- [docs/HARDWARE.md](docs/HARDWARE.md): LoRa boards on the market by category
+  and how to make your own firmware talk to TextCast. The LA66 sends the
+  payload byte for byte (no extra byte on air; checked with an SX1302 receiver).
+- Fixed: the radio reader could stop when a non-LA66 USB device was rejected at
+  the wrong moment, so plugging the LA66 in afterwards did nothing.
+- Protocol: callsigns up to 21 characters; display rule for raw text
+  ([docs/SPEC.md](docs/SPEC.md), v0.8). Update every device together.
+
 ## 0.7.0
 
 - **Looks like a phone messenger** in all three apps: a chat list (Public

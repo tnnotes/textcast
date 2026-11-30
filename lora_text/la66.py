@@ -7,8 +7,10 @@ Behaviour confirmed on the bench (2026-11-21):
   * 'AT+RECV=0' replies '<hex bytes> ,<rssi>,<snr>' and clears the buffer
   * TX is strictly one at a time: a second AT+SEND before 'txDone' is dropped
     silently. After TX the radio prints 'RX on freq ...' (back in RX).
-  * Payload is delivered byte-exact (firmware group byte is stripped).
-  * No CAD / listen-before-talk command.
+  * Payload goes on air byte-exact, nothing added (checked against an SX1302 gateway).
+  * No CAD / listen-before-talk command. The driver does a "soft" version
+    instead: after hearing a packet it waits a short guard time plus a new
+    random backoff before sending (see LISTEN_GUARD).
 """
 
 from __future__ import annotations
@@ -33,6 +35,13 @@ from .regions import BW_CODES
 _HEXPAIRS = r"(?:[0-9a-fA-F]{2}(?:\s+|$))+"
 RE_RXDONE = re.compile(r"rxDone")
 RE_DATA = re.compile(r"Data:\s*\(HEX:\)\s*(" + _HEXPAIRS + r")?")
+# Soft listen-before-talk: after a packet is heard, hold our own frame for
+# guard + a fresh random backoff (replies and receipts tend to follow right away).
+# The guard is a fraction of the profile's backoff (0.5 s at the default 2 s),
+# and a frame is never held more than LISTEN_MAX_HOLD seconds in total.
+LISTEN_GUARD = 0.25
+LISTEN_MAX_HOLD = 10.0
+
 RE_RSSI = re.compile(r"Rssi=\s*(-?\d+)")
 RE_RECV = re.compile(r"((?:[0-9a-fA-F]{2}\s+)+),\s*(-?\d+)\s*,\s*(-?\d+)")
 RE_TXDONE = re.compile(r"txDone")
@@ -232,6 +241,7 @@ class LA66Radio:
         self.plugged = True
         self._reopen = serial_obj is None       # we opened the port: we can reopen it
         self._skip: dict[str, float] = {}       # ports that did not answer like an LA66 -> when
+        self.heard_at = -1e9                    # monotonic time a packet was last heard
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -404,7 +414,7 @@ class LA66Radio:
             elif buf:  # timeout with partial line: process it anyway
                 self._handle_line(buf.decode("ascii", "replace"))
                 buf = b""
-            elif (self._reopen and self.port.startswith("/dev/")
+            elif (self._reopen and (self.port or "").startswith("/dev/")
                   and time.monotonic() - getattr(self, "_seen_at", 0) > 2.0):
                 self._seen_at = time.monotonic()     # some drivers just go quiet when unplugged
                 if not os.path.exists(self.port):
@@ -417,6 +427,8 @@ class LA66Radio:
 
     def _handle_event(self, ev: tuple) -> None:
         kind, now = ev[0], time.monotonic()
+        if kind in ("rx_start", "rx_data"):
+            self.heard_at = now
         if kind == "banner":
             self.banner[ev[1]] = ev[2]
         elif kind == "rx_start":
@@ -483,12 +495,17 @@ class LA66Radio:
                     continue
                 ready_at = (time.monotonic() + self.limiter.wait_time()
                             + random.uniform(0, self.p.backoff_max_s))
+                queued_at = time.monotonic()
             if not self.plugged:                 # unplugged: this frame fails (see _fail_queued)
                 self.on_tx(TxResult(job[0], False, 0.0, "radio unplugged"))
                 job = None
                 continue
             if time.monotonic() < ready_at or self._paused.is_set():
                 time.sleep(0.05)
+                continue
+            hold = self.listen_hold(queued_at)
+            if hold > 0:
+                ready_at = time.monotonic() + hold
                 continue
             wait = self.duty_wait(len(job[1]))
             if wait > 0:
@@ -499,6 +516,18 @@ class LA66Radio:
                 continue
             self._transmit(*job)
             job = None
+
+    def listen_hold(self, queued_at: float) -> float:
+        """Soft listen-before-talk: seconds to hold a frame because the channel was
+        just busy (0 = send now)."""
+        now = time.monotonic()
+        if now - queued_at >= LISTEN_MAX_HOLD:
+            return 0.0
+        guard = LISTEN_GUARD * self.p.backoff_max_s
+        busy = self._pending is not None and self._pending.get("payload") is None
+        if not busy and now - self.heard_at >= guard:
+            return 0.0
+        return guard + random.uniform(0, self.p.backoff_max_s)
 
     def duty_wait(self, frame_len: int) -> float:
         """Seconds until a frame fits the duty-cycle budget (0 = now)."""

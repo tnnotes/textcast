@@ -1,4 +1,4 @@
-# TextCast — Air Specification v0.7 (draft)
+# TextCast — Air Specification v0.8 (draft)
 
 A decentralized, CB-style text broadcast network. Everyone shares one LoRa
 channel, everyone receives everything, and all meaning (filtering, identity,
@@ -35,7 +35,7 @@ nodes with different frequency/SF/BW/CR/preamble/sync word cannot hear each othe
 | Duty cycle | per device, rolling hour, from the region (default 1 %) |
 | Rate | average ≤ 1 packet / 10 s per node, bursts ≤ 3 (token bucket) |
 | Random backoff | 0–2 s uniform delay before every transmission |
-| Listen-before-talk | when the firmware supports it (not in LA66 P2P v1.2.4) |
+| Listen-before-talk | soft, in the app: after a packet is heard (or while one is arriving), hold the next frame for 0.25 × backoff (0.5 s) + a new random 0–backoff delay; never more than 10 s in total. Real LBT (CAD/RSSI) needs firmware support (not in LA66 P2P v1.2.4) |
 | ACKs / retransmissions | none (broadcast) |
 | Forwarding | none in phase 1 |
 
@@ -65,9 +65,15 @@ their own formats inside a body; the network never inspects it.
 ## 4. Plain-text conventions (recommended, not enforced)
 
 - Text is UTF-8, **NFC-normalised** (Vietnamese diacritics precomposed = fewer bytes).
-- Optional sender prefix: `callsign: message` (a claim, not verified).
+- Optional sender prefix: `callsign: message` (a claim, not verified). The
+  callsign is 1–21 characters without spaces or `:`; TextCast apps send the
+  handle `nick#TAG` (TAG = first 4 characters of the key fingerprint).
 - Topics and mentions are tokens in the text: `#topic`, `@name`.
-- Display rule: valid PLAIN → show text; anything else → `[N B undecoded]`
+- Display rule: valid PLAIN → show text. A packet that is not a TextCast
+  frame for this device but is entirely UTF-8 text (2+ bytes, no control
+  characters except newline) is shown in Public as *raw* text from another
+  device; if its first byte is a SIGNED mode byte (0x48–0x4F, "H"–"O") it must
+  start with `callsign: `. Anything else → `[N B undecoded]`
   (or `[N B sealed]` / `[N B signed]` for reserved types).
 - Filtering is local: by `#topic`, `@name` (callsign or mention), or substring.
 
@@ -139,6 +145,14 @@ never confirmed. The sender shows *sent* → *delivered* when a receipt names th
 message's id, or *not confirmed* after 30 s; resending (`0x02`) uses a new
 counter and either copy's receipt counts. Receipts reveal to the other person
 (only) that the receiving device was in range and unlocked.
+
+**Resend when back in range (recommended, all three apps).** A message still
+*not confirmed* (or not sent) is resent as `0x02` when the sender next hears
+anything from that contact: a private frame or receipt from them, or a Public
+message whose callsign equals their handle. 2–6 s after hearing them, at most
+3 automatic resends, waiting 30 s × 2^tries since the last copy, only for
+messages younger than 24 h. A spoofed Public callsign can trigger these
+resends; the cap keeps that cheap.
 
 **Verification shown to users.** ✓ only for posts on a followed stream whose
 `lts3` string carried a valid owner signature; such posts may show the
@@ -229,7 +243,7 @@ those messages the channel and sender columns are encrypted the same way.
 Receive counters are saved at most every 30 s and on lock/exit; send counters
 are saved before every transmission.
 
-## 6. Reference airtime (SF7/BW125/CR4/5, incl. firmware group byte)
+## 6. Reference airtime (SF7/BW125/CR4/5, with a 1-byte safety margin)
 
 | Frame bytes | 11 | 21 | 41 | 61 | 81 | 100 |
 |---|---|---|---|---|---|---|
@@ -242,4 +256,5 @@ are saved before every transmission.
 - RX is printed unsolicited (`rxDone` / `Data: (HEX:) …` / `Rssi= …`); the Rssi
   line may be truncated. `AT+RECV=0` returns `<hex> ,<rssi>,<snr>` and clears.
 - One TX at a time: a second `AT+SEND` before `txDone` is silently dropped.
-- Firmware adds 1 group byte on air (stripped on RX). No CAD/LBT command.
+- The payload goes on air byte-for-byte, nothing added (checked against an SX1302
+  gateway, both directions). No CAD/LBT command.

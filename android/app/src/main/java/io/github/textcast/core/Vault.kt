@@ -101,7 +101,7 @@ object Scrypt {
 class Vault private constructor(val salt: ByteArray, private val enc: ByteArray, private val mac: ByteArray) {
     companion object {
         val MAGIC = Bytes.utf8("LTID1")
-        const val MIN_PASSPHRASE = 8
+        const val MIN_PASSPHRASE = 4
 
         fun kdf(passphrase: String, salt: ByteArray): Pair<ByteArray, ByteArray> {
             val k = Scrypt.derive(Bytes.utf8(passphrase), salt, 1 shl 15, 8, 1, 64)

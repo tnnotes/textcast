@@ -28,7 +28,7 @@ any server handing numbers out.
 > tested it on real hardware. The code, including the cryptography, has **not**
 > been independently reviewed or audited. Read it before you rely on it.
 
-**Status:** working prototype (v0.7). Tested with Dragino LA66 USB sticks on
+**Status:** working prototype (v0.8). Tested with Dragino LA66 USB sticks on
 laptops (browser and terminal app) and Android phones. Not field-tested at
 scale.
 
@@ -166,9 +166,23 @@ verified.
   of you can compute (from your Ed25519 identity keys).
 - Their device confirms it automatically: **✓✓**. No confirmation within 30 s
   shows **not delivered · Resend** (out of range, switched off, or they
-  haven't added you yet). A resent message is never shown twice.
+  haven't added you yet). TextCast resends it by itself as soon as it hears
+  that person again. A resent message is never shown twice.
 - On air it looks like any other encrypted packet: nobody else can tell who is
   talking to whom.
+
+### Public channel open to any LoRa board
+
+Public is plain text, so any LoRa board with the same radio settings can read
+and write it without TextCast: send one byte `0x00`, then `nick: text` in
+UTF-8. TextCast shows such messages marked "not TextCast". The settings, the
+format and a short RadioLib example are in the
+[user guide](docs/USER_GUIDE.md#joining-the-public-channel-from-other-devices).
+
+### English and Tiếng Việt
+
+All three apps speak English and Vietnamese; they follow the device's language
+and can be switched in Settings.
 
 ### Plug the radio in any time
 
@@ -240,17 +254,30 @@ radio, applied cryptography or decentralized systems.
 
 ## Hardware
 
-| Module | Status | Notes |
-|---|---|---|
-| Dragino **LA66 USB** with LA66 **P2P firmware v1.2.4** | tested | the stock LoRaWAN firmware does not work: flash the P2P firmware |
-| RAKwireless RAK3172 / RAK3272 / RAK3372 (RUI3) | profile included, untested | |
-| Seeed Wio-E5 / LoRa-E5 (factory AT firmware) | profile included, untested | |
-| Any module with raw LoRa P2P over AT commands | your JSON profile (terminal app) | please share profiles that work |
+TextCast needs a LoRa radio that a computer or phone controls over **USB
+serial** and that sends **raw LoRa packets**. Buy for the 920–923 MHz band
+("915/923 MHz", "AS923") in Vietnam. What's on the market falls into four
+groups:
 
-Use the module variant made for your band (868 MHz or 915/923 MHz). Phones need
-USB host (OTG) support; iPhones cannot use USB-serial modules. On Windows, a
-stick that doesn't show up needs the driver for its USB chip. Setup, firmware
-notes and custom profiles: [docs/HARDWARE.md](docs/HARDWARE.md).
+| Category | Examples | Works with TextCast? |
+|---|---|---|
+| **A. USB LoRa sticks with P2P firmware** | Dragino **LA66 USB** with the P2P firmware v1.2.4 | ✅ tested: plug in and use any app |
+| **B. Modules with vendor AT firmware** | RAK3172 / RAK3272 / RAK3372 (RUI3), Seeed Wio-E5 / LoRa-E5, RAK WisBlock RAK4631 with RAK's RUI3 firmware | 🟡 built-in profiles, untested: choose the module in Settings |
+| **C. Microcontroller + LoRa chip boards** (the ones MeshCore and Meshtastic use) | Heltec WiFi LoRa 32 V3 / V4, MKE S3 + Ra-01SH, Seeed XIAO ESP32-S3 / C3 / nRF52840 + Wio-SX1262 | 🛠 need a small firmware (about 200 lines of Arduino code) that turns the board into a USB LoRa modem |
+| **D. Transparent-UART modules** | Ebyte E22 / E32, Reyax RYLR896 / RYLR998 | ❌ they use their own packet format |
+
+**Developers:** [docs/HARDWARE.md](docs/HARDWARE.md#build-your-own-textcast-radio-for-developers)
+explains how to make a category C board work with TextCast: the radio settings
+every node must share, a minimal command set with a ready JSON profile, a
+RadioLib skeleton for the SX1262, where to find pin maps, how to make a board
+look like an LA66 so it works in every app (including the browser), and how to
+test it against LA66 sticks. Please share firmware and profiles that work.
+
+Use the variant made for your band (868 MHz or 915/923 MHz) and keep the
+transmit power within your local limit (Vietnam: about 14 dBm, TextCast's
+default). Phones need USB host (OTG) support; iPhones cannot use USB-serial
+radios. On Windows, a stick that doesn't show up needs the driver for its USB
+chip.
 
 <p align="center"><img src="pictures/TextCast_overview.jpg" width="760" alt="Laptops and an Android phone, each with an LA66 LoRa stick, on one TextCast network"></p>
 <p align="center"><sub>The first hardware test: two laptops and a phone with LA66 sticks on one channel (an earlier version of the apps).</sub></p>
@@ -315,8 +342,9 @@ pictures/            screenshots and photos for this README
 
 ## Known limitations
 
-- Single hop; no repeaters, routing or store-and-forward. Messages sent while
-  you are out of range or unplugged are not delivered later.
+- Single hop; no repeaters, routing or store-and-forward. Public and group
+  messages sent while someone is out of range are lost for them; private
+  messages are resent when that person is heard again.
 - Delivery receipts exist for private chats only. A public or group message
   lost to a collision is gone.
 - TextCast numbers are short (10 digits). Someone with a lot of computing power
@@ -328,8 +356,9 @@ pictures/            screenshots and photos for this README
 - Anyone holding a group key can post with it. Removing someone means creating
   a new group.
 - Clocks must agree within about ±5 minutes (normal with network time sync).
-- No listen-before-talk (the LA66 P2P firmware lacks it). Some regions, such as
-  Japan and Korea, require it.
+- Only a "soft" listen-before-talk: the apps wait after hearing a packet, but
+  cannot sense the channel (the LA66 P2P firmware lacks CAD). Some regions,
+  such as Japan and Korea, require real listen-before-talk.
 - The web app needs Chrome, Edge or Firefox 151+ on a computer; it keeps its
   data in the browser, so keep a `.ltid` backup.
 - The RAK3172 and Wio-E5 profiles come from vendor documentation and have not

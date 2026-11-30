@@ -105,7 +105,8 @@ def main() -> int:
         pg.wait_for_function("__la66.sent.length >= 1", timeout=15000)
         sent = bytes.fromhex(pg.evaluate("__la66.sent[0]"))
         d = decode(sent)
-        check("Python decodes the web message", d.kind == "plain" and d.text == "Lan: chào Tuấn 👋", d.text)
+        check("Python decodes the web message (name with its tag)",
+              d.kind == "plain" and d.callsign and d.callsign.startswith("Lan#") and d.text.endswith(": chào Tuấn 👋"), d.text)
         pg.wait_for_function("[...document.querySelectorAll('.b.tx .ft')].some(e => e.textContent.includes('✓'))", timeout=5000)
         check("sent message gets ✓", True)
 
@@ -394,6 +395,36 @@ def main() -> int:
         mp.go_back()
         check("phone: Back returns to the list", mp.is_visible("#chatList"))
         m.close()
+
+        # -- Vietnamese ---------------------------------------------------------------------------
+        v = b.new_context(locale="vi-VN", viewport={"width": 390, "height": 760})
+        v.add_init_script(path=FAKE)
+        vp = v.new_page()
+        vp.goto(PAGE)
+        check("Vietnamese browser: start screen in Vietnamese",
+              vp.inner_text("#go") == "Bắt đầu" and "Nhắn tin qua sóng LoRa" in vp.inner_text("#start"))
+        vp.fill("#nick", "Hoa")
+        vp.click("#go")
+        vp.wait_for_selector("#radio.on", timeout=30000)
+        check("Vietnamese: radio bar", "Radio đang bật" in vp.inner_text("#hStatus"), vp.inner_text("#hStatus"))
+        vp.evaluate(f"__la66.rx('{'heltec: xin chào'.encode().hex()}', -90, 5)")     # a sketch without TextCast
+        vp.wait_for_selector("#chatList .badge", timeout=5000)
+        vp.click("#chatList .ci >> nth=0")
+        feed = vp.inner_text("#feed")
+        check("text from a device without TextCast shows in Public", "heltec" in feed and "xin chào" in feed
+              and "không phải TextCast" in feed, feed[-200:])
+        if shots:
+            vp.screenshot(path=os.path.join(shots, "10-chat-vietnamese-phone.png"))
+        vp.go_back()
+        vp.click("#bSettings")
+        vp.select_option("#langSet", "en")
+        vp.wait_for_timeout(200)
+        check("switch to English in Settings", "Your TextCast number" in vp.inner_text("#dSettings")
+              and "Radio on" in vp.inner_text("#hStatus"), vp.inner_text("#hStatus"))
+        vp.select_option("#langSet", "vi")
+        vp.wait_for_timeout(200)
+        check("and back to Vietnamese", "Số TextCast của bạn" in vp.inner_text("#dSettings"))
+        v.close()
         b.close()
     tuan.close()
     shutil.rmtree(tmp, ignore_errors=True)

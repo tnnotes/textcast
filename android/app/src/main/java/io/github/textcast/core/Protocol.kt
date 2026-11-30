@@ -102,7 +102,7 @@ object Protocol {
     fun frameLenPlain(text: String): Int = 1 + Bytes.utf8(normalize(text)).size
 
     private val CTRL = Regex("[\\x00-\\x08\\x0b-\\x1f\\x7f]")
-    private val CALLSIGN = Regex("^([^\\s:]{1,16}): ")
+    val CALLSIGN = Regex("^([^\\s:]{1,21}): ")   // nick (16) or handle nick#TAG (21)
     private val TOKENS = Regex("[#@][\\p{L}\\p{N}\\p{M}_\\-]+")
 
     fun clean(s: String): String = CTRL.replace(s, "�")
@@ -118,6 +118,16 @@ object Protocol {
                           else "[${raw.size} B ${if (msgType == MsgType.SIGNED) "signed" else "sealed"}]"
             else -> "[${raw.size} B undecoded]"
         }
+    }
+
+    private val RAW_BAD = Regex("[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\ufffd]")
+
+    /** Plain text from a non-TextCast device (no 0x00 mode byte), or null. */
+    fun rawText(frame: ByteArray): String? {
+        if (frame.size < 2) return null
+        val t = normalize(Bytes.utf8Strict(frame) ?: return null)
+        if (RAW_BAD.containsMatchIn(t)) return null
+        return if (t.isNotBlank()) t else null
     }
 
     fun decode(frame: ByteArray): Decoded {

@@ -80,7 +80,10 @@ string (`lid1:…`, ＋ → *Paste*) count as verified.
 
 - Only the two of you can read them. ✓✓ means their device confirmed it.
 - *not delivered · Resend* after 30 s: they may be out of range, switched off,
-  or haven't added you. **Resend** sends it again; they won't see it twice.
+  or haven't added you. TextCast sends it again by itself as soon as it hears
+  them; **Resend** sends it right away. They won't see it twice.
+- **Language:** English or Tiếng Việt, at the top of the start screen or in
+  ⚙ Settings. It follows the browser's language the first time.
 
 ### Groups and channels
 

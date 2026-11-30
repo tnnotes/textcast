@@ -25,7 +25,7 @@ from .keyring import DM_MAX_ACKS, Keyring, KeyError_, Locked, WrongPassphrase, d
 from .la66 import LA66Radio, Packet, TxResult
 from .numbers import (NumberError, format_number, is_directory, make_answer, make_lookup,
                       number_of, parse_directory, parse_number)
-from .protocol import (PROFILE, PayloadTooLong, airtime_ms, compose,
+from .protocol import (PROFILE, PayloadTooLong, airtime_ms, compose, raw_text, _CALLSIGN,
                        decode, encode_plain, frame_len_plain, normalize)
 from .storage import PacketLog
 
@@ -41,13 +41,17 @@ LOOKUP_RETRY = 4.0                 # s: ask once more if nobody answered yet
 ANSWER_DELAY = (0.3, 1.5)          # s before answering a lookup for my number (random)
 ANSWER_GAP = 3.0                   # s: answer at most this often
 QUIET_KINDS = ("receipt", "lookup")   # handled without showing a message
+AUTO_RESEND_MAX = 3                # automatic resends of one private message, at most
+AUTO_RESEND_GAP = 30.0             # s between automatic resends (doubles each time)
+AUTO_RESEND_AGE = 86400.0          # s: older unconfirmed messages are left alone
+AUTO_RESEND_DELAY = (2.0, 6.0)     # s after hearing them (their burst is over first)
 
 
 @dataclass
 class Msg:
     ts: float
     direction: str                 # 'rx' | 'tx' | 'sys'
-    kind: str                      # plain | signed | sealed | join | direct | unverified | undecoded | locked | pending | receipt
+    kind: str                      # plain | raw | signed | sealed | join | direct | unverified | undecoded | locked | pending | receipt
     channel: str
     sender: Optional[str]
     text: str
@@ -64,6 +68,8 @@ class Msg:
     dm_id: Optional[int] = None    # direct: id the receipt refers to
     acks: tuple = ()               # receipt: confirmed ids
     resent: bool = False           # direct rx: the sender sent this again
+    tries: int = 0                 # direct tx: automatic resends so far
+    tried_at: float = 0.0          # direct tx: when it was last sent (time.time())
 
 
 class Node:
@@ -73,12 +79,12 @@ class Node:
                  on_update: Callable[[Msg], None] = lambda m: None,
                  on_log: Callable[[str], None] = lambda s: None,
                  serial_obj=None, passphrase: Optional[str] = None,
-                 public_tag: bool = False, log_max_rows: int = 20000,
+                 public_tag: bool = True, log_max_rows: int = 20000,
                  log_max_days: float = 30, radio_factory=None):
         self.lock = threading.RLock()
         self.keys = Keyring(keys_path, me=nick, lock=True, passphrase=passphrase)
         self.nick = self.keys.me
-        self.public_tag = public_tag   # add #TAG to the callsign in plain messages
+        self.public_tag = public_tag   # write nick#TAG (the handle) in plain messages
         self.protected = self.keys.encrypted
         self.cipher = self.keys.log_cipher()
         self.buffer: list[tuple[int, Packet]] = []     # private packets heard while locked
@@ -94,6 +100,7 @@ class Node:
         self._seen_dm: dict[tuple[str, str], float] = {}    # (peer, text) -> when shown
         self._timers: set[threading.Timer] = set()
         self._lookups: dict[str, dict] = {}                 # number -> lookup state
+        self._unconfirmed: dict[str, list[Msg]] = {}        # peer -> direct messages with no receipt
         self._parts: dict[int, dict] = {}                   # answer id -> received parts
         self._last_answer = 0.0
         self.on_lookup: Callable[[dict], None] = lambda r: None   # lookup progress / result
@@ -299,7 +306,7 @@ class Node:
         job = self.radio.send(frame, **opts) if opts else self.radio.send(frame)
         m = Msg(time.time(), "tx", "direct", channel, self.handle or self.nick or "me", text,
                 size=len(frame), job=job, status="queued", airtime=airtime_ms(len(frame)),
-                verified=True, peer=peer, dm_id=dm_id(i))
+                verified=True, peer=peer, dm_id=dm_id(i), tried_at=time.time())
         ch, snd = self._log_meta(m)
         m.row = self.log.add("tx", frame, "direct", self._log_text(m), airtime_ms=m.airtime,
                              channel=ch, sender=snd)
@@ -319,6 +326,8 @@ class Node:
         with self.lock:
             frame, i = self.keys.seal_direct(m.peer, m.text, resend=True)
         m.job, m.dm_id, m.status = self.radio.send(frame), dm_id(i), "queued"
+        m.tried_at = time.time()
+        self._keep_unconfirmed(m)            # the copy the user resent replaces older copies
         self.pending[m.job] = m
         self.on_update(m)
         return m
@@ -332,6 +341,47 @@ class Node:
     def _receipt_timeout(self, m: Msg, ident: int) -> None:
         if m.status == "sent" and m.dm_id == ident:
             self._set_status(m, "unconfirmed")
+            self._keep_unconfirmed(m)
+
+    # -- resend when they are back in range -----------------------------------------
+
+    def _keep_unconfirmed(self, m: Msg) -> None:
+        if m.kind != "direct" or m.direction != "tx" or not m.peer:
+            return
+        lst = self._unconfirmed.setdefault(m.peer.lower(), [])
+        if any(x is m for x in lst):
+            return
+        if m.row is not None:                 # history() rebuilt it: keep the newest copy
+            lst[:] = [x for x in lst if x.row != m.row]
+        lst.append(m)
+        del lst[:-5]                          # the 5 most recent per contact
+
+    def _heard_from(self, peer: Optional[str]) -> None:
+        """Someone we have unconfirmed private messages for was just heard: they are
+        in range again, so send those messages once more (a few times at most)."""
+        if not peer:
+            return
+        lst = self._unconfirmed.get(peer.lower())
+        if not lst:
+            return
+        now = time.time()
+        lst[:] = [x for x in lst if x.status in ("unconfirmed", "failed", "queued", "sent")
+                  and now - x.ts < AUTO_RESEND_AGE and x.tries < AUTO_RESEND_MAX]
+        for m in lst:
+            if m.status in ("unconfirmed", "failed") and \
+                    now - m.tried_at >= AUTO_RESEND_GAP * (2 ** m.tries) and not getattr(m, "_due", False):
+                m._due = True
+                self._later(random.uniform(*AUTO_RESEND_DELAY), self._auto_resend, m)
+
+    def _auto_resend(self, m: Msg) -> None:
+        m._due = False
+        if m.status not in ("unconfirmed", "failed") or not self.connected or self.locked:
+            return
+        m.tries += 1
+        try:
+            self.resend(m)
+        except (KeyError_, OSError):
+            pass
 
     def _confirm(self, peer: str, ident: int) -> None:
         """Queue a receipt for a direct message; one frame confirms up to 4."""
@@ -388,6 +438,8 @@ class Node:
         m.status = "sent" if r.ok else "failed"
         if m.row is not None:
             self.log.set_tx_ok(m.row, r.ok)
+        if not r.ok:
+            self._keep_unconfirmed(m)
         self.on_update(m)
 
     # -- TextCast numbers -----------------------------------------------------------
@@ -495,7 +547,7 @@ class Node:
                 self.on_quiet(Msg(pkt.t, "rx", "lookup", "other", None, "", pkt.rssi, pkt.snr,
                                   len(pkt.payload)))
             return
-        if self.locked and decode(pkt.payload).kind == "reserved":
+        if self.locked and decode(pkt.payload).kind == "reserved" and raw_text(pkt.payload) is None:
             row = self.log.add("rx", pkt.payload, "pending", None, pkt.rssi, pkt.snr, ts=pkt.t)
             self._logged()
             self.buffer.append((row, pkt))
@@ -504,6 +556,7 @@ class Node:
                             pkt.rssi, pkt.snr, len(pkt.payload)))
             return
         m = self.classify(pkt)
+        self._heard_from(m.peer or (m.sender if m.kind in ("plain", "raw") else None))
         if m.kind == "receipt":
             self.log.add("rx", pkt.payload, "receipt", None, pkt.rssi, pkt.snr, ts=pkt.t)
             self._logged()
@@ -589,13 +642,30 @@ class Node:
             status = None
             if r["direction"] == "tx":
                 status = STATUS_NAME.get(r["tx_ok"], "failed")
-            out.append(Msg(r["ts"], r["direction"], r["kind"] or "plain",
+            msg = Msg(r["ts"], r["direction"], r["kind"] or "plain",
                            channel or ("public" if r["kind"] == "plain" else "other"),
                            name, text, r["rssi"], r["snr"], len(r["payload"]),
                            status=status, airtime=r["airtime_ms"],
                            verified=flag == "v", group=flag == "g", row=r["id"],
-                           peer=channel[1:] if channel and channel.startswith("@") else None))
+                           peer=channel[1:] if channel and channel.startswith("@") else None)
+            if msg.kind == "direct" and msg.direction == "tx" and status in ("unconfirmed", "failed"):
+                msg.tried_at = msg.ts
+                self._keep_unconfirmed(msg)
+            out.append(msg)
         return out
+
+    def _raw(self, pkt: Packet, base: dict, need_name: bool = False) -> Optional[Msg]:
+        """Text from a non-TextCast device (no 0x00 byte): shown in Public. Text starting
+        with H-O looks like a signed frame, so it only counts with a "nick: " in front."""
+        text = raw_text(pkt.payload)
+        if text is None:
+            return None
+        cs = _CALLSIGN.match(text)
+        if need_name and not cs:
+            return None
+        if cs:
+            return Msg(kind="raw", channel="public", sender=cs.group(1), text=text[cs.end():], **base)
+        return Msg(kind="raw", channel="public", sender=None, text=text, **base)
 
     def classify(self, pkt: Packet) -> Msg:
         d = decode(pkt.payload)
@@ -625,12 +695,15 @@ class Node:
                     name = self.keys.display(op.sender, op.pub) if op.verified else op.sender
                 return Msg(kind=op.kind, channel=op.source, sender=name, text=op.text,
                            verified=op.verified, **base)
+            raw = self._raw(pkt, base, need_name=d.text is not None)
+            if raw is not None:
+                return raw
             if d.text is not None:  # signed, but we don't hold the key
                 return Msg(kind="unverified", channel="public", sender=None, text=d.text, **base)
             return Msg(kind="locked", channel="other", sender=None,
                        text=f"[{len(pkt.payload)} B sealed]", **base)
-        return Msg(kind="undecoded", channel="other", sender=None,
-                   text=f"[{len(pkt.payload)} B undecoded]", **base)
+        return self._raw(pkt, base) or Msg(kind="undecoded", channel="other", sender=None,
+                                           text=f"[{len(pkt.payload)} B undecoded]", **base)
 
     # -- keys ------------------------------------------------------------------------
 

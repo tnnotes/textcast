@@ -12,7 +12,7 @@ import java.io.File
 class Msg(
     val ts: Double,
     val direction: String,          // rx | tx | sys
-    var kind: String,               // plain | signed | sealed | join | direct | unverified | undecoded | locked | pending | receipt
+    var kind: String,               // plain | raw | signed | sealed | join | direct | unverified | undecoded | locked | pending | receipt
     val channel: String,
     val sender: String?,
     val text: String,
@@ -29,14 +29,18 @@ class Msg(
     var dmId: Long? = null,         // direct: the id a receipt refers to
     val acks: List<Long> = emptyList(),
     val resent: Boolean = false,
-)
+    @Volatile var tries: Int = 0,             // direct tx: automatic resends so far
+    @Volatile var triedAt: Double = 0.0,      // direct tx: when it was last sent
+) {
+    @Volatile internal var due = false
+}
 
 class Node(
     keysFile: File,
     nick: String?,
     passphrase: String?,
     logFile: File,
-    var publicTag: Boolean = false,
+    var publicTag: Boolean = true,
     var logMaxRows: Int = 20000,
     var logMaxDays: Double = 30.0,
 ) {
@@ -53,6 +57,10 @@ class Node(
         @Volatile var ANSWER_DELAY = 0.3 to 1.5   // s before answering a lookup for my number
         @Volatile var ANSWER_GAP = 3.0            // s: answer at most this often
         val QUIET = setOf("receipt", "lookup")
+        @Volatile var AUTO_RESEND_MAX = 3            // automatic resends of one private message, at most
+        @Volatile var AUTO_RESEND_GAP = 30.0         // s between automatic resends (doubles each time)
+        const val AUTO_RESEND_AGE = 86400.0          // s: older unconfirmed messages are left alone
+        @Volatile var AUTO_RESEND_DELAY = 2.0 to 6.0 // s after hearing them
     }
 
     /** Progress of a number lookup: status found | conflict | notfound | known | searching. */
@@ -72,6 +80,7 @@ class Node(
     private val awaiting = java.util.concurrent.ConcurrentHashMap<String, Msg>()   // "peer|id" -> sent direct
     private val ackQueue = HashMap<String, Pair<String, MutableList<Long>>>()      // peer lower -> (handle, ids)
     private val seenDm = HashMap<String, Double>()                                 // "peer|text" -> when shown
+    private val unconfirmed = HashMap<String, MutableList<Msg>>()                  // peer lower -> no receipt yet
     private val timer = java.util.Timer("textcast-receipts", true)
 
     var onMsg: (Msg) -> Unit = {}
@@ -140,7 +149,7 @@ class Node(
         // refused if sent much later; the user resends once the radio is back
         for ((job, m) in pending.entries.toList()) {
             pending.remove(job)
-            if (m.status == "queued") { m.status = "failed"; m.row?.let { log.setTxOk(it, false) }; onUpdate(m) }
+            if (m.status == "queued") { m.status = "failed"; m.row?.let { log.setTxOk(it, false) }; keepUnconfirmed(m); onUpdate(m) }
         }
         r.close()
     }
@@ -225,7 +234,7 @@ class Node(
         val job = r.send(frame)
         val m = Msg(Crypto.nowSeconds(), "tx", "direct", channel, handle ?: nick ?: "me", text, size = frame.size,
             job = job, status = "queued", airtime = Protocol.airtimeMs(frame.size), verified = true,
-            peer = peer, dmId = Dm.id(i))
+            peer = peer, dmId = Dm.id(i), triedAt = Crypto.nowSeconds())
         val (ch, snd) = logMeta(m)
         m.row = log.add("tx", frame, "direct", logText(m), airtimeMs = m.airtime, channel = ch, sender = snd)
         logged()
@@ -239,7 +248,8 @@ class Node(
         if (m.kind != "direct" || m.direction != "tx" || m.peer == null) throw KeyException("only direct messages can be resent")
         if (m.status == "queued" || m.status == "delivered") return m
         val (frame, i) = synchronized(lock) { keys.sealDirect(m.peer, m.text, resend = true) }
-        m.dmId = Dm.id(i); m.status = "queued"
+        m.dmId = Dm.id(i); m.status = "queued"; m.triedAt = Crypto.nowSeconds()
+        keepUnconfirmed(m)                           // the copy the user resent replaces older copies
         val job = r.send(frame)
         m.job = job
         pending[job] = m
@@ -295,12 +305,50 @@ class Node(
         if (m.kind == "direct" && r.ok) {
             val id = m.dmId
             awaiting["${m.peer!!.lowercase()}|$id"] = m
-            later(RECEIPT_WAIT) { if (m.status == "sent" && m.dmId == id) setStatus(m, "unconfirmed") }
+            later(RECEIPT_WAIT) { if (m.status == "sent" && m.dmId == id) { setStatus(m, "unconfirmed"); keepUnconfirmed(m) } }
         }
         if (m.status == "delivered") return            // a receipt for an earlier copy came first
         m.status = if (r.ok) "sent" else "failed"
         m.row?.let { log.setTxOk(it, r.ok) }
+        if (!r.ok) keepUnconfirmed(m)
         onUpdate(m)
+    }
+
+    // -- resend when they are back in range ----------------------------------------------------
+
+    private fun keepUnconfirmed(m: Msg) {
+        if (m.kind != "direct" || m.direction != "tx" || m.peer == null) return
+        synchronized(unconfirmed) {
+            val lst = unconfirmed.getOrPut(m.peer.lowercase()) { ArrayList() }
+            if (lst.any { it === m }) return
+            if (m.row != null) lst.removeAll { it.row == m.row }      // history() rebuilt it: keep the newest copy
+            lst.add(m)
+            while (lst.size > 5) lst.removeAt(0)
+        }
+    }
+
+    /** Someone we have unconfirmed private messages for was just heard: send them once more. */
+    private fun heardFrom(peer: String?) {
+        if (peer == null) return
+        val now = Crypto.nowSeconds()
+        val todo = synchronized(unconfirmed) {
+            val lst = unconfirmed[peer.lowercase()] ?: return
+            lst.removeAll { it.status !in setOf("unconfirmed", "failed", "queued", "sent")
+                || now - it.ts >= AUTO_RESEND_AGE || it.tries >= AUTO_RESEND_MAX }
+            lst.filter { it.status in setOf("unconfirmed", "failed") && !it.due
+                && now - it.triedAt >= AUTO_RESEND_GAP * (1 shl it.tries) }
+        }
+        val (lo, hi) = AUTO_RESEND_DELAY
+        for (m in todo) {
+            m.due = true
+            later(lo + Math.random() * (hi - lo)) {
+                m.due = false
+                if (m.status in setOf("unconfirmed", "failed") && radio != null && !locked) {
+                    m.tries += 1
+                    try { resend(m) } catch (e: Exception) { }
+                }
+            }
+        }
     }
 
     // -- receiving -------------------------------------------------------------------------
@@ -393,7 +441,7 @@ class Node(
             onDirectory(pkt)
             return
         }
-        if (locked && Protocol.decode(pkt.payload).kind == "reserved") {
+        if (locked && Protocol.decode(pkt.payload).kind == "reserved" && Protocol.rawText(pkt.payload) == null) {
             val row = log.add("rx", pkt.payload, "pending", null, pkt.rssi, pkt.snr, ts = pkt.t)
             logged()
             synchronized(lock) { buffer.add(row to pkt) }
@@ -402,6 +450,7 @@ class Node(
             return
         }
         val m = classify(pkt)
+        heardFrom(m.peer ?: if (m.kind == "plain" || m.kind == "raw") m.sender else null)
         if (m.kind == "receipt") {
             log.add("rx", pkt.payload, "receipt", null, pkt.rssi, pkt.snr, ts = pkt.t)
             logged()
@@ -462,10 +511,21 @@ class Node(
                 val name = synchronized(lock) { if (op.verified) keys.display(op.sender, op.pub) else op.sender }
                 return mk(op.kind, op.source, name, Protocol.clean(op.text), verified = op.verified)
             }
+            raw(pkt, needName = d.text != null)?.let { return it }
             if (d.text != null) return mk("unverified", "public", null, d.text)
             return mk("locked", "other", null, "[${pkt.payload.size} B sealed]")
         }
-        return mk("undecoded", "other", null, "[${pkt.payload.size} B undecoded]")
+        return raw(pkt) ?: mk("undecoded", "other", null, "[${pkt.payload.size} B undecoded]")
+    }
+
+    /** Text from a non-TextCast device: shown in Public. Text starting with H-O looks like a
+     *  signed frame, so it only counts with a "nick: " in front ([needName]). */
+    private fun raw(pkt: Packet, needName: Boolean = false): Msg? {
+        val t = Protocol.rawText(pkt.payload) ?: return null
+        val m = Protocol.CALLSIGN.find(t)
+        if (needName && m == null) return null
+        val (who, text) = if (m != null) m.groupValues[1] to t.substring(m.range.last + 1) else null to t
+        return Msg(pkt.t, "rx", "raw", "public", who, text, pkt.rssi, pkt.snr, pkt.payload.size)
     }
 
     // -- lock / unlock -----------------------------------------------------------------------
@@ -516,10 +576,14 @@ class Node(
                 flag = sender.substring(0, 1); name = sender.substring(2)
             }
             val status = if (r.direction == "tx") STATUS_NAME[r.txOk] ?: "failed" else null
-            out.add(Msg(r.ts, r.direction, r.kind ?: "plain",
+            val m = Msg(r.ts, r.direction, r.kind ?: "plain",
                 channel ?: (if (r.kind == "plain") "public" else "other"), name, text, r.rssi, r.snr, r.payload.size,
                 status = status, airtime = r.airtimeMs, verified = flag == "v", group = flag == "g", row = r.id,
-                peer = channel?.takeIf { it.startsWith("@") }?.substring(1)))
+                peer = channel?.takeIf { it.startsWith("@") }?.substring(1))
+            if (m.kind == "direct" && m.direction == "tx" && status in setOf("unconfirmed", "failed")) {
+                m.triedAt = m.ts; keepUnconfirmed(m)
+            }
+            out.add(m)
         }
         return out
     }

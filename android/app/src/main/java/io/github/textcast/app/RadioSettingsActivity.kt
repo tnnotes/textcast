@@ -58,10 +58,11 @@ class RadioSettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = getString(R.string.radio_settings)
+        I18n.update(this)
+        title = str(R.string.radio_settings)
         val box = column().apply { setPadding(dp(20), dp(8), dp(20), dp(24)) }
         fun section(t: String) = box.addView(TextView(this).apply {
-            text = t; textSize = 16f; setTextColor(color(R.color.accent)); setPadding(0, dp(16), 0, dp(4))
+            text = tr(t); textSize = 16f; setTextColor(color(R.color.accent)); setPadding(0, dp(16), 0, dp(4))
         })
         fun row(title: String, v: View) {
             box.addView(label(title))
@@ -77,7 +78,7 @@ class RadioSettingsActivity : Activity() {
         module = Spinner(this); row("Radio module", module)
         moduleHint = label(""); box.addView(moduleHint)
         box.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-            text = "Import a module profile (.json)…"
+            text = tr("Import a module profile (.json)…")
             setOnClickListener { pickProfile() }
         })
 
@@ -104,10 +105,10 @@ class RadioSettingsActivity : Activity() {
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         buttons.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-            text = getString(R.string.cancel); setOnClickListener { cancel() }
+            text = str(R.string.cancel); setOnClickListener { cancel() }
         })
         buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        buttons.addView(Button(this).apply { text = getString(R.string.apply); setOnClickListener { apply() } })
+        buttons.addView(Button(this).apply { text = str(R.string.apply); setOnClickListener { apply() } })
         box.addView(buttons)
 
         setContentView(ScrollView(this).apply { addView(box) })
@@ -163,7 +164,7 @@ class RadioSettingsActivity : Activity() {
         val r = f["region"] as? String ?: Regions.DEFAULT_REGION
         regionPos = regions.indexOf(r).coerceAtLeast(0)
         region.setSelection(regionPos)
-        regionNote.text = Regions.PRESETS[r]?.note ?: "Manual settings"
+        regionNote.text = Regions.PRESETS[r]?.note ?: tr("Manual settings")
         freq.setText(String.format(Locale.ROOT, "%.3f", (f["freq_mhz"] as Number).toDouble()))
         sf.setSelection(sfs.indexOf((f["sf"] as Number).toInt()).coerceAtLeast(0))
         bw.setSelection(bws.indexOf(Math.round((f["bw_khz"] as Number).toDouble() * 1000).toInt()).coerceAtLeast(0))
@@ -181,8 +182,8 @@ class RadioSettingsActivity : Activity() {
         val hw = session.loadHardware(selectedModule())
         // preview the payload limits of the chosen module (restored on Cancel)
         Protocol.setHardwareLimits(hw.maxPayload.ifEmpty { mapOf("*" to 255) }, hw.firmwareOverhead)
-        var text = hw.description + ". " + if (hw.verified) "Tested with TextCast." else "Untested with TextCast. ${hw.notes}"
-        if (session.node?.radio != null && selectedModule() != session.hwId) text += "\nA module change takes effect at the next start."
+        var text = hw.description + ". " + if (hw.verified) tr("Tested with TextCast.") else tr("Untested with TextCast.") + " ${hw.notes}"
+        if (session.node?.radio != null && selectedModule() != session.hwId) text += "\n" + tr("A module change takes effect at the next start.")
         moduleHint.text = text
         moduleHint.setTextColor(color(if (hw.verified) R.color.text_meta else R.color.text_warn))
     }
@@ -214,12 +215,12 @@ class RadioSettingsActivity : Activity() {
         val p = build()
         preview.text = Settings.describe(p)
         preview.setTextColor(color(R.color.text_meta))
-        regionNote.text = Regions.PRESETS[p.name.trimEnd('*')]?.note ?: "Manual settings"
+        regionNote.text = Regions.PRESETS[p.name.trimEnd('*')]?.note ?: tr("Manual settings")
         p
     } catch (e: ConfigError) {
         preview.text = e.text(); preview.setTextColor(color(R.color.text_error)); null
     } catch (e: Exception) {
-        preview.text = "Check the values: ${e.text()}"; preview.setTextColor(color(R.color.text_error)); null
+        preview.text = tr("Check the values: {0}", e.text()); preview.setTextColor(color(R.color.text_error)); null
     }
 
     private fun restoreLimits() {
@@ -242,18 +243,18 @@ class RadioSettingsActivity : Activity() {
         cfg["radio"] = normalized(radioFields())
         cfg["log"] = linkedMapOf<String, Any?>("max_rows" to rows, "max_days" to days)
         cfg["hardware"] = linkedMapOf<String, Any?>("type" to newHw)
-        try { session.saveConfig(cfg) } catch (e: Exception) { toast("Cannot save: ${e.text()}"); return }
+        try { session.saveConfig(cfg) } catch (e: Exception) { toast(tr("Cannot save: {0}", e.text())); return }
         val n = session.node
         n?.logMaxRows = rows.toInt(); n?.logMaxDays = days
         val connected = n?.radio != null
         if (!connected && newHw != session.hwId) session.activateHardware(newHw)
-        if (connected && newHw != session.hwId) session.addSystem("radio module set to ${File(newHw).name} - it takes effect at the next start")
+        if (connected && newHw != session.hwId) session.addSystem(tr("radio module set to {0} - it takes effect at the next start", File(newHw).name))
         if (n != null && connected) {
-            preview.text = "Applying to the radio…"
+            preview.text = tr("Applying to the radio…")
             bg({ n.reconfigure(p) }) { r ->
                 r.onSuccess { problems ->
-                    if (problems.isEmpty()) session.addSystem("radio settings applied: ${p.name}")
-                    else session.addSystem("radio settings applied with problems: ${problems.joinToString("; ")}")
+                    if (problems.isEmpty()) session.addSystem(tr("radio settings applied: {0}", p.name))
+                    else session.addSystem(tr("radio settings applied with problems: {0}", problems.joinToString("; ")))
                     finish()
                 }.onFailure { e -> preview.text = e.text(); preview.setTextColor(color(R.color.text_error)) }
             }
@@ -284,11 +285,11 @@ class RadioSettingsActivity : Activity() {
             tmp.copyTo(dest, overwrite = true)
             refreshModules(dest.path)
             updateModule(); updatePreview()
-            toast("Module profile ${hw.name} added")
+            toast(tr("Module profile {0} added", hw.name))
         } catch (e: HardwareError) {
             info("Not a valid module profile", e.text())
         } catch (e: Exception) {
-            toast("Cannot read the file: ${e.text()}")
+            toast(tr("Cannot read the file: {0}", e.text()))
         }
     }
 

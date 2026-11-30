@@ -17,7 +17,7 @@ import android.widget.Toast
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
-fun Context.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+fun Context.toast(text: String) = Toast.makeText(this, tr(text), Toast.LENGTH_LONG).show()
 
 /** Run [work] off the main thread, then [done] on it (only if the activity is still alive). */
 fun <T> Activity.bg(work: () -> T, done: (Result<T>) -> Unit) {
@@ -27,7 +27,7 @@ fun <T> Activity.bg(work: () -> T, done: (Result<T>) -> Unit) {
     }.start()
 }
 
-fun Throwable.text(): String = message ?: javaClass.simpleName
+fun Throwable.text(): String = message?.let { tr(it) } ?: javaClass.simpleName
 
 fun Context.copyText(label: String, text: String) {
     val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -53,7 +53,7 @@ fun Activity.column(): LinearLayout = LinearLayout(this).apply {
 
 fun Activity.field(hint: String, password: Boolean = false, multiline: Boolean = false, value: String = ""): EditText =
     EditText(this).apply {
-        this.hint = hint
+        this.hint = tr(hint)
         setText(value)
         inputType = when {
             password -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -64,19 +64,19 @@ fun Activity.field(hint: String, password: Boolean = false, multiline: Boolean =
     }
 
 fun Activity.label(text: String, small: Boolean = true): TextView = TextView(this).apply {
-    this.text = text
+    this.text = tr(text)
     if (small) textSize = 13f
     setPadding(0, dp(6), 0, dp(2))
 }
 
 fun Activity.confirm(title: String, message: String, yes: String = "OK", action: () -> Unit) {
-    AlertDialog.Builder(this).setTitle(title).setMessage(message)
-        .setPositiveButton(yes) { _, _ -> action() }
-        .setNegativeButton(android.R.string.cancel, null).show()
+    AlertDialog.Builder(this).setTitle(tr(title)).setMessage(tr(message))
+        .setPositiveButton(tr(yes)) { _, _ -> action() }
+        .setNegativeButton(tr("Cancel"), null).show()
 }
 
 fun Activity.info(title: String, message: String) {
-    AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton(android.R.string.ok, null).show()
+    AlertDialog.Builder(this).setTitle(tr(title)).setMessage(tr(message)).setPositiveButton(tr("OK"), null).show()
 }
 
 /**
@@ -90,12 +90,12 @@ fun Activity.form(title: String, message: String?, fields: List<View>, ok: Strin
     fields.forEach { box.addView(it) }
     val err = label("").apply { setTextColor(0xFFC62828.toInt()); visibility = View.GONE }
     box.addView(err)
-    val d = AlertDialog.Builder(this).setTitle(title).setView(box)
-        .setPositiveButton(ok, null).setNegativeButton(android.R.string.cancel, null).create()
+    val d = AlertDialog.Builder(this).setTitle(tr(title)).setView(box)
+        .setPositiveButton(tr(ok), null).setNegativeButton(tr("Cancel"), null).create()
     d.setOnShowListener {
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val e = onOk()
-            if (e == null) d.dismiss() else { err.text = e; err.visibility = View.VISIBLE }
+            if (e == null) d.dismiss() else { err.text = tr(e); err.visibility = View.VISIBLE }
         }
     }
     d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
@@ -105,12 +105,12 @@ fun Activity.form(title: String, message: String?, fields: List<View>, ok: Strin
 
 /** Ask for a new passphrase twice; [onOk] gets it (null = lab mode if [allowNone]). */
 fun Activity.askNewPassphrase(title: String, message: String?, onOk: (String) -> Unit) {
-    val a = field("New passphrase (8+ characters)", password = true)
+    val a = field("New passphrase (4+ characters)", password = true)
     val b = field("Again", password = true)
     form(title, message, listOf(a, b)) {
         val p = a.text.toString()
         when {
-            p.length < 8 -> "at least 8 characters"
+            p.length < 4 -> "at least 4 characters"
             p != b.text.toString() -> "the two passphrases differ"
             else -> { onOk(p); null }
         }
@@ -118,7 +118,7 @@ fun Activity.askNewPassphrase(title: String, message: String?, onOk: (String) ->
 }
 
 fun Activity.checkbox(text: String, checked: Boolean = false): CheckBox =
-    CheckBox(this).apply { this.text = text; isChecked = checked }
+    CheckBox(this).apply { this.text = tr(text); isChecked = checked }
 
 @Suppress("DEPRECATION")
 fun Context.color(id: Int): Int = if (android.os.Build.VERSION.SDK_INT >= 23) getColor(id) else resources.getColor(id)

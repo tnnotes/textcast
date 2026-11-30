@@ -50,6 +50,10 @@
   unlocked.
 - **A forgotten passphrase:** the identity cannot be recovered. Keep a backup
   (`identity.py export`).
+- **A short passphrase:** 4 characters is the minimum, for convenience. Someone
+  who copies your identity file or `.ltid` backup can try passphrases offline;
+  scrypt makes each try slow, but 4 characters still falls in minutes to days.
+  Use a longer one for backups you store or send anywhere.
 
 ## Practical advice
 

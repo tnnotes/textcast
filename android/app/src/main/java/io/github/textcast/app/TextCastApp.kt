@@ -33,6 +33,7 @@ class TextCastApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        I18n.update(this)
         session = Session(this)
     }
 }
@@ -227,7 +228,7 @@ class Session(val app: Application) {
             messages.clear(); messages.addAll(hist)
             unread = 0
             if (opened) RadioService.start(app)
-            if (radioError != null) addSystem("radio not ready ($radioError) - unplug it and plug it in again")
+            if (radioError != null) addSystem(tr("radio not ready ({0}) - unplug it and plug it in again", radioError ?: ""))
             else if (usb == null) addSystem("no radio yet - plug it in to send, TextCast connects by itself")
             listeners.forEach { it.onState() }
         }
@@ -272,13 +273,13 @@ class Session(val app: Application) {
                     deviceLabel = usb.label
                     deviceName = usb.device.deviceName
                     lastUsbKey = usb.key
-                    addSystem(if (problems.isEmpty()) "radio connected" else "radio connected, but: " + problems.joinToString("; "))
+                    addSystem(if (problems.isEmpty()) tr("radio connected") else tr("radio connected, but: ") + problems.joinToString("; "))
                     RadioService.start(app)
                     listeners.forEach { it.onState() }
                 }
             } catch (e: Exception) {
                 try { n.detachRadio() } catch (x: Exception) { }
-                main.post { addSystem("the radio is plugged in but could not be opened: ${e.message}"); listeners.forEach { it.onState() } }
+                main.post { addSystem(tr("the radio is plugged in but could not be opened: {0}", e.message ?: "")); listeners.forEach { it.onState() } }
             } finally { attaching = false }
         }.start()
     }
@@ -317,7 +318,7 @@ class Session(val app: Application) {
     }
 
     fun addSystem(text: String) {
-        val m = Msg(System.currentTimeMillis() / 1000.0, "sys", "sys", "all", null, text)
+        val m = Msg(System.currentTimeMillis() / 1000.0, "sys", "sys", "all", null, tr(text))
         addMessage(m)
     }
 
@@ -327,7 +328,7 @@ class Session(val app: Application) {
         if (visible || m.direction != "rx" || m.kind in setOf("undecoded", "locked")) return
         unread++
         // private messages: who wrote, not what (the notification can show on the lock screen)
-        RadioService.update(app, unread, if (m.kind == "direct") "👤 ${m.sender ?: "?"} sent you a private message"
+        RadioService.update(app, unread, if (m.kind == "direct") "👤 " + tr("{0} sent you a private message", m.sender ?: "?")
                                          else "${m.sender ?: "?"}: ${m.text}")
     }
 

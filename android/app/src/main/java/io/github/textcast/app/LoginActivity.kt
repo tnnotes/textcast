@@ -53,7 +53,7 @@ class LoginActivity : Activity() {
             when (intent.action) {
                 ACTION_USB_PERMISSION -> {
                     if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) doStart()
-                    else { setBusy(false); showStatus("USB permission was refused", error = true) }
+                    else { setBusy(false); showStatus(tr("USB permission was refused"), error = true) }
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED, UsbManager.ACTION_USB_DEVICE_DETACHED -> refreshDevices()
             }
@@ -62,6 +62,7 @@ class LoginActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        I18n.update(this)
         if (session.node != null) { session.reattach(); session.openChat(this); finish(); return }
         setContentView(R.layout.activity_login)
         identity = findViewById(R.id.identity)
@@ -72,6 +73,14 @@ class LoginActivity : Activity() {
         device = findViewById(R.id.device)
         status = findViewById(R.id.status)
         start = findViewById(R.id.start)
+        I18n.translateTree(start.rootView)
+        (identity.parent as? android.view.ViewGroup)?.addView(TextView(this).apply {     // language, at the top
+            text = "🌐 " + I18n.LANGS.getValue(I18n.lang)
+            textSize = 14f
+            setTextColor(color(R.color.accent))
+            setPadding(0, dp(4), 0, dp(8))
+            setOnClickListener { chooseLanguage { recreate() } }
+        }, 0)
 
         identity.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) = identityChanged(pos)
@@ -121,8 +130,8 @@ class LoginActivity : Activity() {
 
     private fun refreshIdentities(select: String? = null) {
         identities = session.identities()
-        val names = identities.map { if (it.protected) it.nick else "${it.nick}  (no passphrase)" } +
-            listOf("+ New identity", "Import from file…")
+        val names = identities.map { if (it.protected) it.nick else "${it.nick}  " + tr("(no passphrase)") } +
+            listOf(tr("+ New identity"), tr("Import from file…"))
         identity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
         val last = select ?: session.config()["ui"].let { (it as? Map<*, *>)?.get("nick") as? String }
         val idx = identities.indexOfFirst { it.nick.equals(last, ignoreCase = true) }
@@ -131,7 +140,7 @@ class LoginActivity : Activity() {
 
     private fun refreshDevices() {
         devices = try { session.usbChoices() } catch (e: Exception) { emptyList() }
-        val names = devices.map { it.label } + listOf("Connect later (plug it in anytime)")
+        val names = devices.map { it.label } + listOf(tr("Connect later (plug it in anytime)"))
         device.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
         val last = (session.config()["ui"] as? Map<*, *>)?.get("port") as? String
         val idx = devices.indexOfFirst { it.key == last }
@@ -146,9 +155,9 @@ class LoginActivity : Activity() {
         val oldPlain = !isNew && pos < identities.size && !identities[pos].protected
         pass2.visibility = if (isNew || oldPlain) View.VISIBLE else View.GONE
         pass.hint = when {
-            isNew -> "Choose a passphrase (8+ characters)"
-            oldPlain -> "New passphrase to protect it (optional)"
-            else -> getString(R.string.passphrase)
+            isNew -> tr("Choose a passphrase (4+ characters)")
+            oldPlain -> tr("New passphrase to protect it (optional)")
+            else -> str(R.string.passphrase)
         }
         if (!isNew) lab.isChecked = false
         status.visibility = View.GONE
@@ -162,7 +171,7 @@ class LoginActivity : Activity() {
     private var plan: Plan? = null
 
     private fun showStatus(text: String, error: Boolean = false) {
-        status.text = text
+        status.text = tr(text)
         status.setTextColor(color(if (error) R.color.text_error else R.color.text_meta))
         status.visibility = View.VISIBLE
     }
@@ -184,10 +193,10 @@ class LoginActivity : Activity() {
             if (pos == newIndex) {
                 val n = nick.text.toString().trim()
                 Ids.checkNick(n.ifEmpty { null } ?: throw KeyException("type a nick"))
-                if (identities.any { it.nick.equals(n, true) }) throw KeyException("an identity called '$n' already exists")
+                if (identities.any { it.nick.equals(n, true) }) throw KeyException(tr("an identity called '{0}' already exists", n))
                 if (lab.isChecked) Plan(n, session.identityFile(n, false), null, usb)
                 else {
-                    if (p1.length < 8) throw KeyException("the passphrase needs at least 8 characters")
+                    if (p1.length < 4) throw KeyException("the passphrase needs at least 4 characters")
                     if (p1 != p2) throw KeyException("the two passphrases differ")
                     Plan(n, session.identityFile(n, true), p1, usb)
                 }
@@ -197,7 +206,7 @@ class LoginActivity : Activity() {
                     if (p1.isEmpty()) throw KeyException("type your passphrase")
                     Plan(id.nick, id.file, p1, usb)
                 } else if (p1.isNotEmpty()) {           // protect an old plain identity now
-                    if (p1.length < 8) throw KeyException("the passphrase needs at least 8 characters")
+                    if (p1.length < 4) throw KeyException("the passphrase needs at least 4 characters")
                     if (p1 != p2) throw KeyException("the two passphrases differ")
                     Plan(id.nick, session.identityFile(id.nick, true), p1, usb, protectFrom = id.file)
                 } else Plan(id.nick, id.file, null, usb)
@@ -265,7 +274,7 @@ class LoginActivity : Activity() {
         if (requestCode != REQ_IMPORT || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         val blob = try { contentResolver.openInputStream(uri)!!.use { it.readBytes() } } catch (e: Exception) {
-            toast("Cannot read the file: ${e.text()}"); return
+            toast(tr("Cannot read the file: {0}", e.text())); return
         }
         if (!Vault.isProtected(blob)) {
             val obj = try { Json.parseObject(String(blob, Charsets.UTF_8)) } catch (e: Exception) { null }
@@ -290,10 +299,10 @@ class LoginActivity : Activity() {
     }
 
     private fun saveImported(me: String, blob: ByteArray, protected: Boolean) {
-        if (identities.any { it.nick.equals(me, true) }) { toast("An identity called '$me' already exists on this phone"); return }
+        if (identities.any { it.nick.equals(me, true) }) { toast(tr("An identity called '{0}' already exists on this phone", me)); return }
         session.identityFile(me, protected).writeBytes(blob)
         refreshIdentities(select = me)
-        toast("Imported $me")
+        toast(tr("Imported {0}", me))
     }
 
     companion object {
